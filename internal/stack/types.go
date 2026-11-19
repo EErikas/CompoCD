@@ -8,20 +8,17 @@ import (
 const LockFileName = "compocd.lock"
 
 type Project struct {
-	Name       string `yaml:"name"`
-	Dir        string `yaml:"dir"`
-	SopsAgeKey string `yaml:"sops_age_key,omitempty"`
-}
-
-type NodeConfig struct {
-	Project   Project        `yaml:"project"`
-	GitConfig repo.GitConfig `yaml:"git"`
+	Name            string `yaml:"name"`
+	Dir             string `yaml:"dir"`
+	RefreshInterval int    `yaml:"refreshInterval"`
+	SopsAgeKey      string `yaml:"sops_age_key,omitempty"`
 }
 
 type Node struct {
-	Config   NodeConfig
+	Project        `yaml:"project"`
+	repo.GitConfig `yaml:"git"`
+	docker.Docker
 	LockFile string
-	docker   docker.Docker
 	stacks   map[string][]string
 }
 

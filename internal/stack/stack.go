@@ -14,35 +14,34 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-func (s *Node) ParseStackConfig(path string) error {
-	var cfg NodeConfig
+func SetupNode(path string) (Node, error) {
+	var node Node
 	data, err := os.ReadFile(path)
 	if err != nil {
 		log.Fatal("Failed to find file")
-		return err
+		return node, err
 	}
-	if err := yaml.Unmarshal(data, &cfg); err != nil {
+	if err := yaml.Unmarshal(data, &node); err != nil {
 		log.Fatal("Failed to parse config")
-		return err
+		return node, err
 	}
-	if cfg.Project.SopsAgeKey != "" {
-		if err := os.Setenv("SOPS_AGE_KEY", cfg.Project.SopsAgeKey); err != nil {
-			return fmt.Errorf("set SOPS_AGE_KEY: %w", err)
+	if node.Project.SopsAgeKey != "" {
+		if err := os.Setenv("SOPS_AGE_KEY", node.Project.SopsAgeKey); err != nil {
+			return node, fmt.Errorf("set SOPS_AGE_KEY: %w", err)
 		}
 	}
-	s.Config = cfg
-	s.LockFile = filepath.Join(s.Config.Project.Dir, LockFileName)
-	s.stacks = make(map[string][]string)
-	s.docker = docker.SetupDocker()
-	s.Config.GitConfig.DiskPath = s.Config.Project.Dir
-	return nil
+	node.LockFile = filepath.Join(node.Project.Dir, LockFileName)
+	node.stacks = make(map[string][]string)
+	node.Docker = docker.SetupDocker()
+	node.GitConfig.DiskPath = node.Project.Dir
+	return node, nil
 }
 
 func (s *Node) UpdateRepo() error {
-	var err error
-	err = s.Config.GitConfig.Init()
-	err = s.Config.GitConfig.Fetch()
-	return err
+	if err := s.GitConfig.Init(); err != nil {
+		return err
+	}
+	return s.GitConfig.Fetch()
 }
 
 func (s *Node) StartStack() {
@@ -59,28 +58,50 @@ func (s *Node) StartStack() {
 		for _, i := range lockConfig.Stacks {
 			if !slices.Contains(incoming, i) {
 				fmt.Printf("Removing %s", i)
-				s.docker.RemoveService(i)
+				s.RemoveService(i)
 			}
 		}
 	}
 	s.writeLockFile()
 
 	for stack, files := range s.stacks {
-		s.docker.StartService(stack, files)
+		s.StartService(stack, files)
 	}
 
-	report, err := s.docker.Prune()
+	report, err := s.Prune()
 	if err != nil {
 		log.Fatalf("Failed to prune Docker resources: %v", err)
 	}
 	report.Print()
 }
 
+func (s *Node) DestroyStack() {
+	lockConfig, exists, err := s.GetLockFile()
+	if err != nil {
+		log.Fatalf("Failed to read lock file: %v", err)
+	}
+	if !exists {
+		if err := s.getComposeFiles(); err != nil {
+			log.Fatalf("Failed to find Compose files: %v", err)
+		}
+		lockConfig.Stacks = slices.Collect(maps.Keys(s.stacks))
+	}
+	for _, name := range lockConfig.Stacks {
+		fmt.Printf("Removing %s\n...", name)
+		s.RemoveService(name)
+	}
+
+	s.stacks = make(map[string][]string)
+	if _, err := s.writeLockFile(); err != nil {
+		log.Fatalf("Failed to write lock file: %v", err)
+	}
+}
+
 func (s *Node) getComposeFiles() error {
 	s.stacks = make(map[string][]string)
 	composeFileDir := filepath.Join(
-		s.Config.Project.Dir,
-		s.Config.GitConfig.RepoPath,
+		s.Project.Dir,
+		s.GitConfig.RepoPath,
 	)
 	return filepath.WalkDir(composeFileDir,
 		func(path string, d fs.DirEntry, err error) error {
@@ -111,14 +132,14 @@ func (s *Node) GetLockFile() (LockConfig, bool, error) {
 	var lockConfig LockConfig
 
 	data, readErr := os.ReadFile(s.LockFile)
-	if readErr != nil && errors.Is(readErr, os.ErrNotExist) {
-		lockConfig, err := s.writeLockFile()
-		return lockConfig, false, err
-	} else if readErr == nil {
-		parseErr := yaml.Unmarshal(data, &lockConfig)
-		return lockConfig, true, parseErr
-	} else {
+	if errors.Is(readErr, os.ErrNotExist) {
+		return lockConfig, false, nil
+	}
+	if readErr != nil {
 		return lockConfig, false, readErr
 	}
-
+	if err := yaml.Unmarshal(data, &lockConfig); err != nil {
+		return lockConfig, true, err
+	}
+	return lockConfig, true, nil
 }
