@@ -1,0 +1,5 @@
+---
+    repo: https://github.com/EErikas/CompoCD.git
+    branch: main
+    repoPath: "test/"
+    diskPath: test/

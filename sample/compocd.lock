@@ -1,0 +1,12 @@
+config:
+    project:
+        name: test
+        dir: test/
+stacks:
+    - homeapp
+    - try2hack
+git:
+    repo: https://github.com/EErikas/CompoCD.git
+    branch: main
+    repoPath: test/
+    diskPath: test/
