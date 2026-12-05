@@ -26,7 +26,12 @@ func main() {
 		return
 	}
 
-	if n, err := stack.SetupNode("stack.yaml"); err == nil {
+	configFile := os.Getenv("COMPOCD_CONFIG")
+	if configFile == "" {
+		configFile = "config.yaml"
+	}
+
+	if n, err := stack.SetupNode(configFile); err == nil {
 		fmt.Println("Starting CompoCD")
 		switch {
 		case *fetchNow:
