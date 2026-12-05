@@ -1,52 +1,40 @@
 # CompoCD
 
-CompoCD is a small Go GitOps agent for Docker Compose. It:
+CompoCD keeps Docker Compose applications on a server in sync with a Git repository. It checks out the configured repository, starts the Compose projects it finds, and removes projects that are no longer configured.
 
-- clones or fetches a Git repository;
-- checks out a configured path from the repository;
-- discovers `compose.yaml` and `compose.sops.yaml` files;
-- starts each Compose project with Docker Compose;
-- removes projects that are no longer present;
-- optionally decrypts SOPS files with an age key;
-- prunes unused Docker containers, images, volumes, and networks.
+## Before you start
 
-## Requirements
-
-- Docker Engine or Docker Desktop with a running Docker daemon
-- Access to the Docker CLI context used by CompoCD
-- Go 1.27 or later when building from source
-- SOPS encryption support only when using `*.sops.yaml` or `*.sops.yml`
+- Docker Engine or Docker Desktop must be running, and the account running CompoCD must be able to access it.
+- Published binaries are available for Linux and macOS on `amd64` and `arm64`.
+- If you use encrypted Compose files, you will also need an age key. See [Encrypted Compose files](#encrypted-compose-files).
 
 ## Installation
 
-### Download a release
+[Download CompoCD](https://eerikas.github.io/CompoCD/) and select your operating system and architecture. The page may detect them automatically; check the selections before downloading. It also provides a ready-to-copy `curl` or `wget` command. Download links are available after a release has been published.
 
-Release binaries are built for Linux and macOS on `amd64` and `arm64`.
-
-```bash
-chmod +x compocd-linux-amd64
-./compocd-linux-amd64 -run
-```
-
-### Build from source
+The terminal command saves the binary as `compocd`. If you download it in a browser, rename the downloaded file (for example, `compocd-linux-amd64`) to `compocd`. Then make it executable and check its version:
 
 ```bash
-git clone https://github.com/EErikas/CompoCD.git
-cd CompoCD
-go build -o compocd ./cmd
-./compocd -run
+chmod +x compocd
+./compocd -version
 ```
 
-CompoCD reads `stack.yaml` from the current working directory. Run the binary from the directory containing that file.
+For source builds and release details, see the [developer guide](dev-guide.md).
+
+By default, CompoCD reads `config.yaml` from the current working directory. Set `COMPOCD_CONFIG` to use a different file; relative paths are resolved from the current working directory:
+
+```bash
+COMPOCD_CONFIG=/etc/compocd/config.yaml ./compocd -run
+```
 
 ## Configuration
 
-Create `stack.yaml`:
+Create `config.yaml`:
 
 ```yaml
 project:
   name: homelab
-  dir: /srv/compocd
+  dir: /var/lib/compocd
   refreshInterval: 300
 
 git:
@@ -59,19 +47,19 @@ git:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `project.name` | No | Logical project name. It is not used by the Git or Docker discovery logic. |
-| `project.dir` | Yes | Local directory used for the Git checkout and `compocd.lock`. |
-| `project.refreshInterval` | Yes for `-run` | Seconds between repository checks. |
-| `project.sops_age_key` | No | Age private key used to decrypt SOPS Compose files. |
+| `project.name` | No | Optional project label. |
+| `project.dir` | Yes | Local directory where CompoCD checks out the repository and stores `compocd.lock`. |
+| `project.refreshInterval` | Yes for `-run` | Seconds to wait between repository checks. |
+| `project.sops_age_key` | No | Age private key used to decrypt encrypted Compose files. |
 | `git.repo` | Yes | Git HTTPS or SSH repository URL. |
 | `git.branch` | Yes | Branch to fetch and check out. |
-| `git.repoPath` | Yes | Repository-relative directory to checkout and scan for Compose files. |
-| `git.authType` | No | Authentication mode: `https`, `ssh`, or omitted for no authentication. |
-| `git.authSecret` | For authentication | HTTPS access token or path to an SSH private key file. |
+| `git.repoPath` | Yes | Directory inside the repository to scan for Compose files. |
+| `git.authType` | No | Set to `https` or `ssh` for a private repository; omit it for a public repository. |
+| `git.authSecret` | For private repositories | HTTPS access token or path to an SSH private key file. |
 
 ## Repository layout
 
-Set `git.repoPath` to the directory containing the stacks. CompoCD recursively searches it for files named exactly `compose.yaml`, `compose.sops.yaml`, or `compose.sops.yml`.
+Set `git.repoPath` to the directory containing your stacks. CompoCD searches it and its subdirectories for files named `compose.yaml` or `compose.sops.yaml`.
 
 The parent directory name becomes the Docker Compose project name:
 
@@ -91,7 +79,7 @@ This layout produces Docker Compose projects named `traefik`, `media`, and `moni
 The local checkout is:
 
 ```text
-/srv/compocd/
+/var/lib/compocd/
 ├── .git/
 ├── stacks/
 └── compocd.lock
@@ -101,39 +89,17 @@ The local checkout is:
 
 ## Usage
 
-Choose exactly one mode:
+Choose one operation:
 
-```bash
-./compocd -fetch
-./compocd -run
-./compocd -destroy
-```
-
-| Option | Behavior |
+| Option | What it does |
 | --- | --- |
-| `-fetch` | Fetch once, start or update discovered stacks, prune Docker resources, then exit. |
-| `-run` | Run continuously: fetch, reconcile stacks, wait `refreshInterval`, and repeat. |
-| `-destroy` | Stop and remove projects recorded in `compocd.lock`, then exit. |
+| `-fetch` | Check the repository once, reconcile its Compose projects, and exit. |
+| `-run` | Repeat the check and reconciliation, waiting `project.refreshInterval` seconds between runs. |
+| `-destroy` | Stop and remove managed projects, then clear their entries from `compocd.lock`. |
+| `-version` | Print the CompoCD version and exit. |
+| `-h` | Show help. |
 
-Run a one-time reconciliation:
-
-```bash
-./compocd -fetch
-```
-
-Run CompoCD continuously:
-
-```bash
-./compocd -run
-```
-
-Stop all managed projects:
-
-```bash
-./compocd -destroy
-```
-
-Running `-destroy` also writes an empty stack list to `compocd.lock`.
+For example, run one check with `./compocd -fetch`, or keep CompoCD running with `./compocd -run`.
 
 ## Authentication examples
 
@@ -144,7 +110,6 @@ git:
   repo: https://github.com/example/homelab.git
   branch: main
   repoPath: stacks
-  authType: ""
 ```
 
 ### HTTPS access token
@@ -155,10 +120,10 @@ git:
   branch: main
   repoPath: stacks
   authType: https
-  authSecret: ghp_example_personal_access_token
+  authSecret: YOUR_ACCESS_TOKEN
 ```
 
-CompoCD sends the token as HTTP basic authentication with username `oauth2`.
+CompoCD sends the token as HTTP basic authentication with username `oauth2`. Replace the placeholder with your token, and do not commit real credentials to a repository.
 
 ### SSH private key
 
@@ -171,11 +136,11 @@ git:
   authSecret: /run/secrets/compocd_git_ed25519
 ```
 
-The SSH key must use the default Ed25519/RSA format supported by the Go SSH library. CompoCD loads the key without a passphrase.
+Use an Ed25519 or RSA private key without a passphrase. Do not commit the key to a repository.
 
-## SOPS examples
+## Encrypted Compose files
 
-Keep the age key out of source control. Either set `project.sops_age_key` from a secret-managed `stack.yaml`, or export `SOPS_AGE_KEY` before starting CompoCD:
+CompoCD can decrypt `compose.sops.yaml` files using an age key. Keep the key out of source control. Either set `project.sops_age_key` in `config.yaml` or export `SOPS_AGE_KEY` before starting CompoCD:
 
 ```bash
 export SOPS_AGE_KEY="AGE-SECRET-KEY-..."
@@ -193,13 +158,13 @@ stacks/
     └── compose.sops.yaml
 ```
 
-For each project, CompoCD decrypts SOPS files into temporary YAML files and removes those temporary files after Docker Compose loads the project.
+CompoCD decrypts the files into temporary YAML files and removes them after starting the Compose project.
 
-Example age configuration in `stack.yaml`:
+Example age configuration in `config.yaml`:
 
 ```yaml
 project:
-  dir: /srv/compocd
+  dir: /var/lib/compocd
   refreshInterval: 300
   sops_age_key: AGE-SECRET-KEY-...
 
@@ -243,29 +208,24 @@ Use `-run` for automatic reconciliation after pushes:
 ./compocd -run
 ```
 
-## Docker pruning
+## Docker cleanup
 
-After starting the discovered projects, CompoCD asks Docker to prune:
-
-- stopped containers;
-- unused images;
-- unused volumes;
-- unused networks.
-
-Review Docker pruning settings before running CompoCD on a host that uses volumes or images shared outside Compose.
+After each reconciliation, CompoCD asks Docker to remove stopped containers and unused images, volumes, and networks. This cleanup can affect unused resources created by other applications on the same Docker daemon, not only resources managed by CompoCD. Back up important data and review Docker's pruning behavior before enabling CompoCD.
 
 ## Running as a service
 
-Run once manually:
+For service installations, place the binary in `/usr/local/bin`, the configuration in `/etc/compocd/config.yaml`, and CompoCD's working data in `/var/lib/compocd`:
 
 ```bash
-/opt/compocd/compocd -fetch
+sudo mkdir -p /etc/compocd /var/lib/compocd
+sudo install -m 755 compocd /usr/local/bin/compocd
+sudo install -m 600 config.yaml /etc/compocd/config.yaml
 ```
 
-Run continuously:
+You can run a one-time check manually with:
 
 ```bash
-/opt/compocd/compocd -run
+COMPOCD_CONFIG=/etc/compocd/config.yaml /usr/local/bin/compocd -fetch
 ```
 
 ### Linux with systemd
@@ -280,8 +240,9 @@ Requires=docker.service
 
 [Service]
 Type=simple
-WorkingDirectory=/opt/compocd
-ExecStart=/opt/compocd/compocd -run
+WorkingDirectory=/var/lib/compocd
+Environment=COMPOCD_CONFIG=/etc/compocd/config.yaml
+ExecStart=/usr/local/bin/compocd -run
 Restart=always
 RestartSec=10
 
@@ -299,7 +260,7 @@ sudo systemctl status compocd
 
 ### Alpine Linux with OpenRC
 
-Alpine uses OpenRC rather than systemd. Install and start Docker, then place the CompoCD binary and `stack.yaml` in `/opt/compocd`:
+Alpine uses OpenRC rather than systemd. Install and start Docker:
 
 ```sh
 sudo apk add docker
@@ -313,10 +274,11 @@ Create `/etc/init.d/compocd`:
 #!/sbin/openrc-run
 
 name="CompoCD Docker Compose reconciliation"
-command="/opt/compocd/compocd"
+command="/usr/local/bin/compocd"
 command_args="-run"
+export COMPOCD_CONFIG="/etc/compocd/config.yaml"
 command_background="yes"
-directory="/opt/compocd"
+directory="/var/lib/compocd"
 pidfile="/run/${RC_SVCNAME}.pid"
 
 depend() {
@@ -335,4 +297,4 @@ sudo rc-service compocd status
 
 To follow logs, use the system logging configured on your Alpine installation (for example, `logread -f` when using BusyBox syslog). Stop the service with `sudo rc-service compocd stop`.
 
-Both service examples run CompoCD in continuous `-run` mode. Ensure the service account can access the Docker daemon and that `/opt/compocd/stack.yaml` contains the correct configuration. Keep Git credentials and SOPS age keys protected; avoid storing secrets in world-readable configuration files.
+Both service examples run CompoCD continuously with the binary in `/usr/local/bin`, configuration in `/etc/compocd`, and working data in `/var/lib/compocd`. Ensure the account running the service can access Docker and write to `/var/lib/compocd`. Protect the configuration file, Git credentials, and age key from unauthorized access.
