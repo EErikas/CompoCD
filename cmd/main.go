@@ -9,13 +9,21 @@ import (
 	"github.com/EErikas/CompoCD/internal/stack"
 )
 
+var version = "dev"
+
 func main() {
 
+	showVersion := flag.Bool("version", false, "print the current version")
 	fetchNow := flag.Bool("fetch", false, "fetch the latest version of target repo now")
 	run := flag.Bool("run", false, "run the main loop")
 	destroy := flag.Bool("destroy", false, "stop and remove existing stacks")
 
 	flag.Parse()
+
+	if *showVersion {
+		fmt.Printf("CompoCD %s\n", version)
+		return
+	}
 
 	if n, err := stack.SetupNode("stack.yaml"); err == nil {
 		fmt.Println("Starting CompoCD")
@@ -39,7 +47,8 @@ func main() {
 func refresh(n *stack.Node) {
 	fmt.Printf("Fetching latest changes from %s\n", n.Repo)
 	if err := n.UpdateRepo(); err != nil {
-		fmt.Printf("Error %e\n", err)
+		fmt.Printf("Error: %v\n", err)
+		return
 	}
 	fmt.Println("Starting Stack...")
 	n.StartStack()
