@@ -12,6 +12,7 @@ import (
 var version = "dev"
 
 func main() {
+	flag.CommandLine = flag.NewFlagSet(os.Args[0], flag.ExitOnError)
 
 	showVersion := flag.Bool("version", false, "print the current version")
 	fetchNow := flag.Bool("fetch", false, "fetch the latest version of target repo now")
