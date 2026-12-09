@@ -58,7 +58,6 @@ jobs:
         with:
           tag_name: ${{ github.ref_name }}
           name: CompoCD v${{ steps.version.outputs.value }}
-          body: Automated release for commit ${{ github.sha }}.
           target_commitish: ${{ github.sha }}
           prerelease: ${{ steps.version.outputs.prerelease }}
           overwrite_files: true
