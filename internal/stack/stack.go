@@ -15,13 +15,13 @@ import (
 )
 
 func SetupNode(path string) (Node, error) {
-	var node Node
 	data, err := os.ReadFile(path)
 	if err != nil {
 		log.Fatal("Failed to find file")
-		return node, err
+		return Node{}, err
 	}
-	if err := yaml.Unmarshal(data, &node); err != nil {
+	node, err := parseNodeConfig(data)
+	if err != nil {
 		log.Fatal("Failed to parse config")
 		return node, err
 	}
@@ -34,6 +34,14 @@ func SetupNode(path string) (Node, error) {
 	node.stacks = make(map[string][]string)
 	node.Docker = docker.SetupDocker()
 	node.GitConfig.DiskPath = node.Project.Dir
+	return node, nil
+}
+
+func parseNodeConfig(data []byte) (Node, error) {
+	node := Node{Project: Project{PruneEnabled: true}}
+	if err := yaml.Unmarshal(data, &node); err != nil {
+		return Node{}, err
+	}
 	return node, nil
 }
 
@@ -68,11 +76,15 @@ func (s *Node) StartStack() {
 		s.StartService(stack, files)
 	}
 
-	report, err := s.Prune()
-	if err != nil {
-		log.Fatalf("Failed to prune Docker resources: %v", err)
+	if s.PruneEnabled {
+		report, err := s.Prune()
+		if err != nil {
+			log.Fatalf("Failed to prune Docker resources: %v", err)
+		}
+		report.Print()
+	} else {
+		fmt.Println("Skipping Docker pruning (disabled in config)")
 	}
-	report.Print()
 }
 
 func (s *Node) DestroyStack() {

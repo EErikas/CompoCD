@@ -11,6 +11,7 @@ type Project struct {
 	Name            string `yaml:"name"`
 	Dir             string `yaml:"dir"`
 	RefreshInterval int    `yaml:"refreshInterval"`
+	PruneEnabled    bool   `yaml:"prune"`
 	SopsAgeKey      string `yaml:"sops_age_key,omitempty"`
 }
 

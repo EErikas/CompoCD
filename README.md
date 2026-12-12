@@ -36,6 +36,7 @@ project:
   name: homelab
   dir: /var/lib/compocd
   refreshInterval: 300
+  prune: true
 
 git:
   repo: https://github.com/example/homelab.git
@@ -50,6 +51,7 @@ git:
 | `project.name` | No | Optional project label. |
 | `project.dir` | Yes | Local directory where CompoCD checks out the repository and stores `compocd.lock`. |
 | `project.refreshInterval` | Yes for `-run` | Seconds to wait between repository checks. |
+| `project.prune` | No | Automatically prune unused Docker resources after reconciliation. Defaults to `true`; set to `false` to disable automatic pruning. |
 | `project.sops_age_key` | No | Age private key used to decrypt encrypted Compose files. |
 | `git.repo` | Yes | Git HTTPS or SSH repository URL. |
 | `git.branch` | Yes | Branch to fetch and check out. |
@@ -95,6 +97,7 @@ Choose one operation:
 | --- | --- |
 | `-fetch` | Check the repository once, reconcile its Compose projects, and exit. |
 | `-offline` | Reconcile the existing local checkout without fetching from Git, then exit. |
+| `-prune` | Prune unused Docker resources now, without fetching or reconciling Compose projects. |
 | `-run` | Repeat the check and reconciliation, waiting `project.refreshInterval` seconds between runs. |
 | `-destroy` | Stop and remove managed projects, then clear their entries from `compocd.lock`. |
 | `-version` | Print the CompoCD version and exit. |
@@ -213,7 +216,9 @@ Use `-run` for automatic reconciliation after pushes:
 
 ## Docker cleanup
 
-After each reconciliation, CompoCD asks Docker to remove stopped containers and unused images, volumes, and networks. This cleanup can affect unused resources created by other applications on the same Docker daemon, not only resources managed by CompoCD. Back up important data and review Docker's pruning behavior before enabling CompoCD.
+After each reconciliation, CompoCD asks Docker to remove stopped containers and unused images, volumes, and networks. Set `project.prune: false` to disable this automatic cleanup. Run `compocd -prune` to prune manually, even when automatic pruning is disabled; this command does not need a configuration file or fetch from Git.
+
+Cleanup can affect unused resources created by other applications on the same Docker daemon, not only resources managed by CompoCD. Back up important data and review Docker's pruning behavior before enabling it. This setting does not change the explicit cleanup performed by `-destroy`.
 
 ## Running as a service
 

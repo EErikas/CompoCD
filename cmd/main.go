@@ -6,6 +6,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/EErikas/CompoCD/internal/docker"
 	"github.com/EErikas/CompoCD/internal/stack"
 )
 
@@ -16,6 +17,7 @@ func main() {
 
 	showVersion := flag.Bool("version", false, "print the current version")
 	fetchNow := flag.Bool("fetch", false, "fetch the latest version of target repo now")
+	pruneNow := flag.Bool("prune", false, "prune unused Docker resources now")
 	offline := flag.Bool("offline", false, "run the current local configuration without fetching")
 	run := flag.Bool("run", false, "run the main loop")
 	destroy := flag.Bool("destroy", false, "stop and remove existing stacks")
@@ -24,6 +26,17 @@ func main() {
 
 	if *showVersion {
 		fmt.Printf("CompoCD %s\n", version)
+		return
+	}
+
+	if *pruneNow {
+		dockerClient := docker.SetupDocker()
+		report, err := dockerClient.Prune()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Failed to prune Docker resources: %v\n", err)
+			os.Exit(1)
+		}
+		report.Print()
 		return
 	}
 
