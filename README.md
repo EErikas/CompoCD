@@ -94,12 +94,15 @@ Choose one operation:
 | Option | What it does |
 | --- | --- |
 | `-fetch` | Check the repository once, reconcile its Compose projects, and exit. |
+| `-offline` | Reconcile the existing local checkout without fetching from Git, then exit. |
 | `-run` | Repeat the check and reconciliation, waiting `project.refreshInterval` seconds between runs. |
 | `-destroy` | Stop and remove managed projects, then clear their entries from `compocd.lock`. |
 | `-version` | Print the CompoCD version and exit. |
 | `-h` | Show help. |
 
-For example, run one check with `./compocd -fetch`, or keep CompoCD running with `./compocd -run`.
+For example, run one check with `./compocd -fetch`, reconcile the local checkout with `./compocd -offline`, or keep CompoCD running with `./compocd -run`.
+
+`-offline` requires the repository to have already been checked out locally. Docker Compose may still need network access to pull images that are not available locally.
 
 ## Authentication examples
 

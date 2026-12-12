@@ -16,6 +16,7 @@ func main() {
 
 	showVersion := flag.Bool("version", false, "print the current version")
 	fetchNow := flag.Bool("fetch", false, "fetch the latest version of target repo now")
+	offline := flag.Bool("offline", false, "run the current local configuration without fetching")
 	run := flag.Bool("run", false, "run the main loop")
 	destroy := flag.Bool("destroy", false, "stop and remove existing stacks")
 
@@ -36,6 +37,10 @@ func main() {
 		switch {
 		case *fetchNow:
 			refresh(&n)
+			os.Exit(0)
+		case *offline:
+			fmt.Println("Starting current local configuration without fetching...")
+			n.StartStack()
 			os.Exit(0)
 		case *destroy:
 			n.DestroyStack()
