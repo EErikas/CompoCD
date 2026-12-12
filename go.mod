@@ -8,6 +8,7 @@ require (
 	github.com/docker/compose/v5 v5.8.1
 	github.com/getsops/sops/v3 v3.13.3
 	github.com/go-git/go-git/v6 v6.0.0-beta.2
+	github.com/moby/moby/api v1.57.0
 	github.com/moby/moby/client v0.6.3
 	go.yaml.in/yaml/v3 v3.0.6
 )
@@ -142,7 +143,6 @@ require (
 	github.com/moby/extensions v0.0.0-20261020100352-d2819d88bcbe // indirect
 	github.com/moby/go-archive v0.3.3 // indirect
 	github.com/moby/locker v1.0.1 // indirect
-	github.com/moby/moby/api v1.57.0 // indirect
 	github.com/moby/patternmatcher v0.6.1 // indirect
 	github.com/moby/sys/atomicwriter v0.1.0 // indirect
 	github.com/moby/sys/capability v0.4.0 // indirect
