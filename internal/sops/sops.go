@@ -15,47 +15,101 @@ func IsEncryptedComposeFile(path string) bool {
 	return strings.HasSuffix(name, ".sops.yaml") || strings.HasSuffix(name, ".sops.yml")
 }
 
-func PrepareFile(path string) (string, func() error, error) {
-	if !IsEncryptedComposeFile(path) {
-		return path, func() error { return nil }, nil
+func IsSOPSFile(path string) bool {
+	return strings.Contains(strings.ToLower(filepath.Base(path)), "sops")
+}
+
+func formatForPath(path string) string {
+	name := strings.ToLower(filepath.Base(path))
+	switch {
+	case strings.HasSuffix(name, ".yaml"), strings.HasSuffix(name, ".yml"):
+		return "yaml"
+	case strings.HasSuffix(name, ".json"):
+		return "json"
+	case strings.HasSuffix(name, ".ini"):
+		return "ini"
+	case strings.HasSuffix(name, ".env"):
+		return "dotenv"
+	default:
+		return "binary"
+	}
+}
+
+func looksEncrypted(data []byte) bool {
+	text := string(data)
+	return strings.Contains(text, "ENC[") ||
+		strings.Contains(text, "\nsops:") ||
+		strings.Contains(text, "\nsops_") ||
+		strings.Contains(text, "\"sops\"")
+}
+
+func PrepareTemporaryInPlace(path string) (func() error, error) {
+	if !IsSOPSFile(path) || IsEncryptedComposeFile(path) {
+		return func() error { return nil }, nil
 	}
 
-	encrypted, err := os.ReadFile(path)
+	original, err := os.ReadFile(path)
 	if err != nil {
-		return "", nil, fmt.Errorf("read encrypted Compose file %q: %w", path, err)
+		return nil, fmt.Errorf("read SOPS file %q: %w", path, err)
 	}
-	cleartext, err := decrypt.Data(encrypted, "yaml")
+	if !looksEncrypted(original) {
+		return func() error { return nil }, nil
+	}
+
+	info, err := os.Stat(path)
 	if err != nil {
-		return "", nil, fmt.Errorf("decrypt Compose file %q with SOPS: %w", path, err)
+		return nil, fmt.Errorf("stat SOPS file %q: %w", path, err)
+	}
+
+	cleartext, err := decrypt.Data(original, formatForPath(path))
+	if err != nil {
+		return nil, fmt.Errorf("decrypt SOPS file %q: %w", path, err)
 	}
 	defer clear(cleartext)
 
-	temp, err := os.CreateTemp("", "compocd-compose-*.yaml")
+	dir := filepath.Dir(path)
+	temp, err := os.CreateTemp(dir, ".compocd-sops-*")
 	if err != nil {
-		return "", nil, fmt.Errorf("create temporary Compose file: %w", err)
+		return nil, fmt.Errorf("create temporary SOPS file: %w", err)
 	}
 	tempPath := temp.Name()
-	cleanup := func() error {
+	cleanupTemp := func() error {
 		err := os.Remove(tempPath)
 		if errors.Is(err, os.ErrNotExist) {
 			return nil
 		}
 		return err
 	}
+
+	if err := temp.Chmod(info.Mode().Perm()); err != nil {
+		temp.Close()
+		cleanupTemp()
+		return nil, fmt.Errorf("set temporary SOPS file mode: %w", err)
+	}
 	if _, err := temp.Write(cleartext); err != nil {
 		closeErr := temp.Close()
-		return "", nil, errors.Join(
-			fmt.Errorf("write temporary Compose file: %w", err),
+		return nil, errors.Join(
+			fmt.Errorf("write temporary SOPS file: %w", err),
 			closeErr,
-			cleanup(),
+			cleanupTemp(),
 		)
 	}
 	if err := temp.Close(); err != nil {
-		return "", nil, errors.Join(
-			fmt.Errorf("close temporary Compose file: %w", err),
-			cleanup(),
+		return nil, errors.Join(
+			fmt.Errorf("close temporary SOPS file: %w", err),
+			cleanupTemp(),
 		)
 	}
+	if err := os.Rename(tempPath, path); err != nil {
+		cleanupTemp()
+		return nil, fmt.Errorf("replace SOPS file %q with plaintext: %w", path, err)
+	}
 
-	return tempPath, cleanup, nil
+	restore := func() error {
+		if err := os.WriteFile(path, original, info.Mode().Perm()); err != nil {
+			return err
+		}
+		return os.Chmod(path, info.Mode().Perm())
+	}
+	return restore, nil
 }

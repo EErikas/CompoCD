@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
 	"path/filepath"
+	"strings"
 
 	"github.com/EErikas/CompoCD/internal/sops"
 	composetypes "github.com/compose-spec/compose-go/v2/types"
@@ -58,25 +60,41 @@ func (d *Docker) startService(name string, files []string) (resultErr error) {
 		return fmt.Errorf("no Compose files provided")
 	}
 
-	composeFiles := make([]string, 0, len(files))
-	cleanups := make([]func() error, 0, len(files))
-	defer cleanupSOPSFiles(&cleanups, &resultErr)
-	for _, file := range files {
-		prepared, cleanup, err := sops.PrepareFile(file)
-		if err != nil {
-			return err
-		}
-		composeFiles = append(composeFiles, prepared)
-		cleanups = append(cleanups, cleanup)
-	}
-
 	workingDir, err := filepath.Abs(filepath.Dir(files[0]))
 	if err != nil {
 		return fmt.Errorf("resolve Compose project directory: %w", err)
 	}
 
+	restoreSOPSFiles := make([]func() error, 0)
+	defer func() {
+		var restoreErr error
+		for i := len(restoreSOPSFiles) - 1; i >= 0; i-- {
+			if err := restoreSOPSFiles[i](); err != nil {
+				restoreErr = errors.Join(restoreErr, fmt.Errorf("restore SOPS file: %w", err))
+			}
+		}
+		resultErr = errors.Join(resultErr, restoreErr)
+	}()
+	err = filepath.WalkDir(workingDir, func(path string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if entry.IsDir() || !strings.Contains(strings.ToLower(entry.Name()), "sops") {
+			return nil
+		}
+		restore, prepareErr := sops.PrepareTemporaryInPlace(path)
+		if prepareErr != nil {
+			return prepareErr
+		}
+		restoreSOPSFiles = append(restoreSOPSFiles, restore)
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("prepare SOPS files: %w", err)
+	}
+
 	// Load the Compose project from a compose file
-	project, loadErr := d.loadProject(name, composeFiles, workingDir)
+	project, loadErr := d.loadProject(name, files, workingDir)
 	if loadErr != nil {
 		return fmt.Errorf("load project: %w", loadErr)
 	}
@@ -96,16 +114,6 @@ func (d *Docker) startService(name string, files []string) (resultErr error) {
 
 	log.Printf("Successfully started project: %s", project.Name)
 	return nil
-}
-
-func cleanupSOPSFiles(cleanups *[]func() error, resultErr *error) {
-	var cleanupErr error
-	for _, cleanup := range *cleanups {
-		if err := cleanup(); err != nil {
-			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("remove temporary Compose file: %w", err))
-		}
-	}
-	*resultErr = errors.Join(*resultErr, cleanupErr)
 }
 
 func (d *Docker) RemoveService(name string) {

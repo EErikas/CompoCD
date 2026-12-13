@@ -120,7 +120,7 @@ func (s *Node) getComposeFiles() error {
 			if err != nil {
 				return err
 			}
-			if !d.IsDir() && (d.Name() == "compose.yaml" || d.Name() == "compose.sops.yaml") {
+			if !d.IsDir() && d.Name() == "compose.yaml" {
 				key := filepath.Base(filepath.Dir(path))
 				s.stacks[key] = append(s.stacks[key], path)
 			}

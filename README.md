@@ -61,7 +61,7 @@ git:
 
 ## Repository layout
 
-Set `git.repoPath` to the directory containing your stacks. CompoCD searches it and its subdirectories for files named `compose.yaml` or `compose.sops.yaml`.
+Set `git.repoPath` to the directory containing your stacks. CompoCD searches it and its subdirectories for files named `compose.yaml`.
 
 The parent directory name becomes the Docker Compose project name:
 
@@ -71,7 +71,7 @@ stacks/
 │   └── compose.yaml
 ├── media/
 │   ├── compose.yaml
-│   └── compose.sops.yaml
+│   └── appsettings.sops.json
 └── monitoring/
     └── compose.yaml
 ```
@@ -144,9 +144,9 @@ git:
 
 Use an Ed25519 or RSA private key without a passphrase. Do not commit the key to a repository.
 
-## Encrypted Compose files
+## Encrypted stack files
 
-CompoCD can decrypt `compose.sops.yaml` files using an age key. Keep the key out of source control. Either set `project.sops_age_key` in `config.yaml` or export `SOPS_AGE_KEY` before starting CompoCD:
+CompoCD can decrypt files using an age key. Keep the key out of source control. Either set `project.sops_age_key` in `config.yaml` or export `SOPS_AGE_KEY` before starting CompoCD:
 
 ```bash
 export SOPS_AGE_KEY="AGE-SECRET-KEY-..."
@@ -155,16 +155,18 @@ export SOPS_AGE_KEY="AGE-SECRET-KEY-..."
 
 CompoCD automatically sets `SOPS_AGE_KEY` from `project.sops_age_key` when that field is configured.
 
-An encrypted Compose file can be placed alongside a normal Compose file:
+Encrypted auxiliary files can be placed anywhere inside a stack directory:
 
 ```text
 stacks/
 └── app/
     ├── compose.yaml
-    └── compose.sops.yaml
+    └── appsettings.sops.json
 ```
 
-CompoCD decrypts the files into temporary YAML files and removes them after starting the Compose project.
+Keep service definitions and Compose structure in plain `compose.yaml` files. CompoCD does not decrypt `compose.sops.yaml` files.
+
+During reconciliation, CompoCD recursively finds auxiliary files whose names contain `sops` inside the stack directory. Encrypted files are temporarily replaced with plaintext while Docker Compose loads and starts the project. After Compose applies the stack, CompoCD restores the original encrypted bytes and file modes, including when loading or startup fails.
 
 Example age configuration in `config.yaml`:
 
