@@ -29,7 +29,20 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: >-
+      (
+        github.event_name != 'workflow_run' ||
+        (
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event == 'push' &&
+          startsWith(github.event.workflow_run.head_branch, 'v') &&
+          github.event.workflow_run.head_repository.full_name == github.repository
+        )
+      ) &&
+      (
+        github.event_name != 'workflow_dispatch' ||
+        github.ref == 'refs/heads/main'
+      )
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -52,12 +65,22 @@ jobs:
       - name: Build documentation
         run: mkdocs build --strict
 
-      - name: Download latest Linux packages
+      - name: Download Linux release packages
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event.workflow_run.head_branch }}
         run: |
           mkdir -p "$RUNNER_TEMP/compocd-packages"
-          gh release download \
+          if [[ "$GITHUB_EVENT_NAME" != "workflow_run" ]]; then
+            RELEASE_TAG="$(gh release view \
+              --repo "$GITHUB_REPOSITORY" \
+              --json tagName --jq .tagName)"
+          fi
+          if [[ "$RELEASE_TAG" != v* ]]; then
+            echo "Could not resolve a version tag for the package assets." >&2
+            exit 1
+          fi
+          gh release download "$RELEASE_TAG" \
             --repo "$GITHUB_REPOSITORY" \
             --pattern "compocd-linux-amd64.deb" \
             --pattern "compocd-linux-arm64.deb" \
