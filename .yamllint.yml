@@ -1,6 +1,10 @@
 ---
 extends: default
 
+ignore: |
+  .venv/
+  site/
+
 rules:
   document-start:
     present: true
