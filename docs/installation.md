@@ -5,8 +5,9 @@ Docker Engine or Docker Desktop must be running, and the account running CompoCD
 ## Linux packages
 
 Download a `.deb` package for Debian or Ubuntu, an `.rpm` package for RPM-based distributions, or an `.apk` package for Alpine Linux from the [download page](index.md). Packages install the executable at `/usr/bin/compocd`.
+To check which executable your shell resolves, run `which compocd`.
 
-The Debian and RPM packages include a systemd unit. The Alpine package includes an OpenRC service. After creating `/etc/compocd/config.yaml`, enable and start the service:
+The Debian and RPM packages include a systemd unit, and the Alpine package includes an OpenRC service. These package-managed services run `/usr/bin/compocd` with `/etc/compocd/config.yaml`; the Alpine service is installed at `/etc/init.d/compocd`. After creating the configuration, enable and start the packaged service:
 
 ```sh
 # Debian or RPM-based distribution
@@ -38,7 +39,7 @@ For service installations, a common layout is the executable in `/usr/local/bin`
 
 ## Manual service setup
 
-These steps are for standalone binaries. Linux packages already install the appropriate service file and executable location.
+These steps are for standalone binaries installed at `/usr/local/bin/compocd`. Linux packages already install service files that use the package-managed executable at `/usr/bin/compocd`; use the package service instructions above instead.
 
 Create the configuration and working directories, install the binary and configuration, then check that CompoCD can reconcile once:
 

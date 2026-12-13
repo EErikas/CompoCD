@@ -8,9 +8,11 @@ CompoCD keeps Docker Compose applications on a server in sync with a Git reposit
 - Published binaries are available for Linux and macOS on `amd64` and `arm64`; Linux packages are available as `.deb`, `.rpm`, and Alpine `.apk`.
 - If you use encrypted Compose files, you will also need an age key. See [Encrypted Compose files](#encrypted-compose-files).
 
+See the [CompoCD documentation](https://eerikas.github.io/CompoCD/) for installation, configuration, and usage guides.
+
 ## Installation
 
-[Download CompoCD](https://eerikas.github.io/CompoCD/) and select your operating system and architecture. The page may detect them automatically; check the selections before downloading. It also links to Debian, RPM, and Alpine packages and provides a ready-to-copy `curl` or `wget` command for standalone binaries. Download links are available after a release has been published.
+[Download CompoCD](https://eerikas.github.io/CompoCD/) and select your operating system and architecture. The page may detect them automatically; check the selections before downloading. It also links to Debian, RPM, and Alpine packages and provides a ready-to-copy `curl` or `wget` command for standalone binaries. For package-manager updates, see the [Linux package repositories](https://eerikas.github.io/CompoCD/package-repositories/) guide.
 
 The terminal command saves the binary as `compocd`. If you download it in a browser, rename the downloaded file (for example, `compocd-linux-amd64`) to `compocd`. Then make it executable and check its version:
 
@@ -19,12 +21,36 @@ chmod +x compocd
 ./compocd -version
 ```
 
-For source builds and release details, see the [developer guide](dev-guide.md).
+For source builds and release details, see the [developer guide](https://eerikas.github.io/CompoCD/development/).
+
+## Building the documentation site
+
+Install [mise](https://mise.jdx.dev/), then run:
+
+```sh
+mise install
+mise run docs-setup
+mise run docs-serve
+```
+
+Open the local URL printed by MkDocs. To build the deployable site into `site/`, run `mise run docs-build`.
+Run `mise run go-lint`, `mise run go-build`, and `mise run yaml-lint` for the corresponding project checks.
 
 By default, CompoCD reads `config.yaml` from the current working directory. Set `COMPOCD_CONFIG` to use a different file; relative paths are resolved from the current working directory:
 
 ```bash
 COMPOCD_CONFIG=/etc/compocd/config.yaml ./compocd -run
+```
+
+Linux packages include a systemd unit for Debian/RPM distributions and an OpenRC service for Alpine. After creating `/etc/compocd/config.yaml`, enable and start the service with the command for your distribution:
+
+```bash
+# Debian or RPM-based distribution
+sudo systemctl enable --now compocd
+
+# Alpine Linux
+sudo rc-update add compocd default
+sudo rc-service compocd start
 ```
 
 ## Configuration
@@ -224,87 +250,4 @@ Cleanup can affect unused resources created by other applications on the same Do
 
 ## Running as a service
 
-For service installations, place the binary in `/usr/local/bin`, the configuration in `/etc/compocd/config.yaml`, and CompoCD's working data in `/var/lib/compocd`:
-
-```bash
-sudo mkdir -p /etc/compocd /var/lib/compocd
-sudo install -m 755 compocd /usr/local/bin/compocd
-sudo install -m 600 config.yaml /etc/compocd/config.yaml
-```
-
-You can run a one-time check manually with:
-
-```bash
-COMPOCD_CONFIG=/etc/compocd/config.yaml /usr/local/bin/compocd -fetch
-```
-
-### Linux with systemd
-
-Create `/etc/systemd/system/compocd.service`:
-
-```ini
-[Unit]
-Description=CompoCD Docker Compose reconciliation
-After=docker.service
-Requires=docker.service
-
-[Service]
-Type=simple
-WorkingDirectory=/var/lib/compocd
-Environment=COMPOCD_CONFIG=/etc/compocd/config.yaml
-ExecStart=/usr/local/bin/compocd -run
-Restart=always
-RestartSec=10
-
-[Install]
-WantedBy=multi-user.target
-```
-
-Start it with:
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl enable --now compocd
-sudo systemctl status compocd
-```
-
-### Alpine Linux with OpenRC
-
-Alpine uses OpenRC rather than systemd. Install and start Docker:
-
-```sh
-sudo apk add docker
-sudo rc-update add docker default
-sudo rc-service docker start
-```
-
-Create `/etc/init.d/compocd`:
-
-```sh
-#!/sbin/openrc-run
-
-name="CompoCD Docker Compose reconciliation"
-command="/usr/local/bin/compocd"
-command_args="-run"
-export COMPOCD_CONFIG="/etc/compocd/config.yaml"
-command_background="yes"
-directory="/var/lib/compocd"
-pidfile="/run/${RC_SVCNAME}.pid"
-
-depend() {
-    need docker
-}
-```
-
-Make the script executable and enable/start the service:
-
-```sh
-sudo chmod +x /etc/init.d/compocd
-sudo rc-update add compocd default
-sudo rc-service compocd start
-sudo rc-service compocd status
-```
-
-To follow logs, use the system logging configured on your Alpine installation (for example, `logread -f` when using BusyBox syslog). Stop the service with `sudo rc-service compocd stop`.
-
-Both service examples run CompoCD continuously with the binary in `/usr/local/bin`, configuration in `/etc/compocd`, and working data in `/var/lib/compocd`. Ensure the account running the service can access Docker and write to `/var/lib/compocd`. Protect the configuration file, Git credentials, and age key from unauthorized access.
+For package and manual service setup on systemd or OpenRC, see the [installation guide](https://eerikas.github.io/CompoCD/installation/).

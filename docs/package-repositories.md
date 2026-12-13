@@ -52,4 +52,11 @@ sudo apk update
 sudo apk add compocd
 ```
 
-Alpine repository indexes are signed and contain checksums for the packages they list.
+Alpine repository indexes are signed and contain checksums for the packages they list. After a new release has been published and the Pages deployment has completed, update an existing installation with:
+
+```sh
+sudo apk update
+sudo apk upgrade compocd
+```
+
+The signing key only needs to be reinstalled if it is rotated. When running as root inside a Docker container, omit `sudo`.

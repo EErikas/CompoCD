@@ -67,4 +67,4 @@ CompoCD keeps Docker Compose applications on a server in sync with a Git reposit
   <p id="terminal-status" role="status" aria-live="polite">Select an operating system and architecture above to generate a command.</p>
 </section>
 
-<p class="note">CompoCD binaries are built for Linux and macOS on amd64 and arm64. Browse [all releases](https://github.com/EErikas/CompoCD/releases) or view the [source code](https://github.com/EErikas/CompoCD).</p>
+CompoCD binaries are built for Linux and macOS on amd64 and arm64. Browse [all releases](https://github.com/EErikas/CompoCD/releases) or view the [source code](https://github.com/EErikas/CompoCD).
