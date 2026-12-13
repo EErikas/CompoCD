@@ -1,0 +1,30 @@
+---
+name: YAML checks
+
+on:
+  pull_request:
+    paths:
+      - "**/*.yaml"
+      - "**/*.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  yaml-lint:
+    name: YAML lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.x"
+
+      - name: Install yamllint
+        run: python -m pip install yamllint==1.37.1
+
+      - name: Run yamllint
+        run: yamllint -c .yamllint.yml .
