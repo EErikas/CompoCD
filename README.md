@@ -5,12 +5,12 @@ CompoCD keeps Docker Compose applications on a server in sync with a Git reposit
 ## Before you start
 
 - Docker Engine or Docker Desktop must be running, and the account running CompoCD must be able to access it.
-- Published binaries are available for Linux and macOS on `amd64` and `arm64`.
+- Published binaries are available for Linux and macOS on `amd64` and `arm64`; Linux packages are available as `.deb`, `.rpm`, and Alpine `.apk`.
 - If you use encrypted Compose files, you will also need an age key. See [Encrypted Compose files](#encrypted-compose-files).
 
 ## Installation
 
-[Download CompoCD](https://eerikas.github.io/CompoCD/) and select your operating system and architecture. The page may detect them automatically; check the selections before downloading. It also provides a ready-to-copy `curl` or `wget` command. Download links are available after a release has been published.
+[Download CompoCD](https://eerikas.github.io/CompoCD/) and select your operating system and architecture. The page may detect them automatically; check the selections before downloading. It also links to Debian, RPM, and Alpine packages and provides a ready-to-copy `curl` or `wget` command for standalone binaries. Download links are available after a release has been published.
 
 The terminal command saves the binary as `compocd`. If you download it in a browser, rename the downloaded file (for example, `compocd-linux-amd64`) to `compocd`. Then make it executable and check its version:
 

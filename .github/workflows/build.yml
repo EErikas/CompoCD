@@ -1,5 +1,5 @@
 ---
-name: Build binary
+name: Release
 
 on:
   push:
@@ -10,17 +10,13 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  release:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        goos: [linux, darwin]
-        goarch: [amd64, arm64]
     steps:
       - name: Check out source
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Set up Go
         uses: actions/setup-go@v7
@@ -28,39 +24,10 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Read release version
-        id: version
-        run: |
-          tag="${GITHUB_REF_NAME}"
-          version="${tag#v}"
-          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
-            echo "Tag must be v-prefixed SemVer, such as v1.2.3" >&2
-            exit 1
-          fi
-          echo "value=$version" >> "$GITHUB_OUTPUT"
-          prerelease=false
-          if [[ "$version" == *-* ]]; then
-            prerelease=true
-          fi
-          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
-
-      - name: Build binary
-        env:
-          GOOS: ${{ matrix.goos }}
-          GOARCH: ${{ matrix.goarch }}
-          CGO_ENABLED: 0
-          VERSION: ${{ steps.version.outputs.value }}
-        run: |
-          mkdir -p dist
-          go build -trimpath -ldflags "-X main.version=${VERSION}" -o "dist/compocd-${GOOS}-${GOARCH}" ./cmd
-
-      - name: Publish binary to GitHub Release
-        uses: softprops/action-gh-release@v3
+      - name: Run GoReleaser
+        uses: goreleaser/goreleaser-action@v7
         with:
-          tag_name: ${{ github.ref_name }}
-          name: CompoCD v${{ steps.version.outputs.value }}
-          target_commitish: ${{ github.sha }}
-          prerelease: ${{ steps.version.outputs.prerelease }}
-          overwrite_files: true
-          fail_on_unmatched_files: true
-          files: dist/compocd-${{ matrix.goos }}-${{ matrix.goarch }}
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
