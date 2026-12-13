@@ -1,13 +1,21 @@
 ---
-name: Deploy download page
+name: Deploy documentation site
 
 on:
   push:
     branches:
       - main
     paths:
-      - "site/**"
+      - "docs/**"
+      - "tool-requiremetns.txt"
+      - "mkdocs.yml"
+      - "scripts/publish-package-repositories.sh"
       - ".github/workflows/pages.yml"
+  workflow_run:
+    workflows:
+      - Release
+    types:
+      - completed
   workflow_dispatch:
 
 permissions:
@@ -21,6 +29,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -31,6 +40,47 @@ jobs:
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Install documentation dependencies
+        run: python -m pip install -r tool-requiremetns.txt
+
+      - name: Build documentation
+        run: mkdocs build --strict
+
+      - name: Download latest Linux packages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/compocd-packages"
+          gh release download \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "compocd-linux-amd64.deb" \
+            --pattern "compocd-linux-arm64.deb" \
+            --pattern "compocd-linux-amd64.rpm" \
+            --pattern "compocd-linux-arm64.rpm" \
+            --pattern "compocd-linux-amd64.apk" \
+            --pattern "compocd-linux-arm64.apk" \
+            --dir "$RUNNER_TEMP/compocd-packages"
+
+      - name: Install repository tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            apt-utils \
+            createrepo-c \
+            dpkg-dev
+
+      - name: Build and sign package repositories
+        env:
+          APT_RPM_SIGNING_PRIVATE_KEY: ${{ secrets.APT_RPM_SIGNING_PRIVATE_KEY }}
+          APT_RPM_SIGNING_PASSPHRASE: ${{ secrets.APT_RPM_SIGNING_PASSPHRASE }}
+          APK_SIGNING_PRIVATE_KEY: ${{ secrets.APK_SIGNING_PRIVATE_KEY }}
+        run: bash scripts/publish-package-repositories.sh "$RUNNER_TEMP/compocd-packages" site
 
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v5
