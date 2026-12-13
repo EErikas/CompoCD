@@ -9,7 +9,7 @@ on:
       - "docs/**"
       - "tool-requiremetns.txt"
       - "mkdocs.yml"
-      - "scripts/publish-package-repositories.sh"
+      - ".github/scripts/publish-package-repositories.sh"
       - ".github/workflows/pages.yml"
   workflow_run:
     workflows:
@@ -80,7 +80,7 @@ jobs:
           APT_RPM_SIGNING_PRIVATE_KEY: ${{ secrets.APT_RPM_SIGNING_PRIVATE_KEY }}
           APT_RPM_SIGNING_PASSPHRASE: ${{ secrets.APT_RPM_SIGNING_PASSPHRASE }}
           APK_SIGNING_PRIVATE_KEY: ${{ secrets.APK_SIGNING_PRIVATE_KEY }}
-        run: bash scripts/publish-package-repositories.sh "$RUNNER_TEMP/compocd-packages" site
+        run: bash .github/scripts/publish-package-repositories.sh "$RUNNER_TEMP/compocd-packages" site
 
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v5
