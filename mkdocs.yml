@@ -1,0 +1,37 @@
+---
+site_name: CompoCD
+site_url: https://eerikas.github.io/CompoCD/
+repo_url: https://github.com/EErikas/CompoCD
+edit_uri: edit/main/docs/
+site_description: Documentation and downloads for CompoCD.
+docs_dir: docs
+site_dir: site
+
+theme:
+  name: mkdocs
+  color_mode: auto
+  user_color_mode_toggle: true
+
+extra_css:
+  - stylesheets/download.css
+extra_javascript:
+  - javascripts/download.js
+
+nav:
+  - Download: index.md
+  - User Guide:
+      - Installation: installation.md
+      - Package repositories: package-repositories.md
+      - Configuration: configuration.md
+      - Stacks: stacks.md
+      - Encrypted files: encrypted-files.md
+      - Operations: operations.md
+  - Developer Guide:
+      - Building and releases: development.md
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true

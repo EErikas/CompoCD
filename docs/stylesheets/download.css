@@ -1,0 +1,116 @@
+.download-card,
+.terminal {
+  --download-border: #d3d3d3;
+  --download-background: #ffffff;
+  --download-text: #404040;
+  --download-muted: #666666;
+  --download-accent: #2980b9;
+  --download-accent-hover: #3091d1;
+}
+
+.download-card,
+.terminal {
+  margin: 1.25rem 0;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--download-border);
+  border-radius: 0.3rem;
+  background: var(--download-background);
+  color: var(--download-text);
+}
+
+html[data-bs-theme="dark"] .download-card,
+html[data-bs-theme="dark"] .terminal {
+  --download-border: #454b52;
+  --download-background: #24292f;
+  --download-text: #e6edf3;
+  --download-muted: #a7b0ba;
+  --download-accent: #1f6feb;
+  --download-accent-hover: #388bfd;
+}
+
+.download-card h2,
+.terminal h2 {
+  margin-top: 0;
+}
+
+.selectors {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) minmax(12rem, 2fr);
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+}
+
+.selectors select {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--download-border);
+  border-radius: 0.3rem;
+  background: var(--download-background);
+  color: var(--download-text);
+  font: inherit;
+}
+
+#download-status,
+#terminal-status {
+  min-height: 1.5em;
+  margin: 0.65rem 0;
+  color: var(--download-muted);
+}
+
+#download-link[hidden] {
+  display: none;
+}
+
+.note {
+  color: var(--download-muted);
+  font-size: 0.9rem;
+}
+
+.download-button {
+  display: inline-block;
+  padding: 0.55rem 0.85rem;
+  border: 0;
+  border-radius: 0.2rem;
+  background: var(--download-accent);
+  color: #ffffff !important;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.download-button:hover,
+.download-button:focus {
+  background: var(--download-accent-hover);
+  color: #ffffff !important;
+}
+
+.terminal-command {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.terminal-command pre {
+  width: 100%;
+  margin: 0;
+}
+
+#copy-command:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+@media (max-width: 600px) {
+  .selectors {
+    grid-template-columns: 1fr;
+    gap: 0.4rem;
+  }
+
+  .selectors label:not(:first-child) {
+    margin-top: 0.5rem;
+  }
+}
+
