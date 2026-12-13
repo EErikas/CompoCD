@@ -5,8 +5,10 @@ import (
 	"github.com/EErikas/CompoCD/internal/repo"
 )
 
+// LockFileName is the name of the file that records managed stack projects.
 const LockFileName = "compocd.lock"
 
+// Project contains the local CompoCD project settings.
 type Project struct {
 	Name            string `yaml:"name"`
 	Dir             string `yaml:"dir"`
@@ -15,6 +17,7 @@ type Project struct {
 	SopsAgeKey      string `yaml:"sops_age_key,omitempty"`
 }
 
+// Node coordinates repository updates, stack reconciliation, and Docker resources.
 type Node struct {
 	Project        `yaml:"project"`
 	repo.GitConfig `yaml:"git"`
@@ -23,6 +26,7 @@ type Node struct {
 	stacks   map[string][]string
 }
 
+// LockConfig records Docker Compose project names managed by CompoCD.
 type LockConfig struct {
 	Stacks []string `yaml:"stacks"`
 }

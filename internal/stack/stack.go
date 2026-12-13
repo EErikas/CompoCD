@@ -14,6 +14,7 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
+// SetupNode loads a CompoCD node configuration and initializes Docker and repository state.
 func SetupNode(path string) (Node, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -25,33 +26,27 @@ func SetupNode(path string) (Node, error) {
 		log.Fatal("Failed to parse config")
 		return node, err
 	}
-	if node.Project.SopsAgeKey != "" {
-		if err := os.Setenv("SOPS_AGE_KEY", node.Project.SopsAgeKey); err != nil {
+	if node.SopsAgeKey != "" {
+		if err := os.Setenv("SOPS_AGE_KEY", node.SopsAgeKey); err != nil {
 			return node, fmt.Errorf("set SOPS_AGE_KEY: %w", err)
 		}
 	}
-	node.LockFile = filepath.Join(node.Project.Dir, LockFileName)
+	node.LockFile = filepath.Join(node.Dir, LockFileName)
 	node.stacks = make(map[string][]string)
 	node.Docker = docker.SetupDocker()
-	node.GitConfig.DiskPath = node.Project.Dir
+	node.DiskPath = node.Dir
 	return node, nil
 }
 
-func parseNodeConfig(data []byte) (Node, error) {
-	node := Node{Project: Project{PruneEnabled: true}}
-	if err := yaml.Unmarshal(data, &node); err != nil {
-		return Node{}, err
-	}
-	return node, nil
-}
-
+// UpdateRepo initializes or updates the configured Git repository.
 func (s *Node) UpdateRepo() error {
-	if err := s.GitConfig.Init(); err != nil {
+	if err := s.Init(); err != nil {
 		return err
 	}
-	return s.GitConfig.Fetch()
+	return s.Fetch()
 }
 
+// StartStack reconciles discovered Compose projects and prunes Docker resources as configured.
 func (s *Node) StartStack() error {
 	if err := s.getComposeFiles(); err != nil {
 		return fmt.Errorf("find Compose files: %w", err)
@@ -92,6 +87,7 @@ func (s *Node) StartStack() error {
 	return nil
 }
 
+// DestroyStack removes all managed Docker Compose projects.
 func (s *Node) DestroyStack() {
 	lockConfig, exists, err := s.GetLockFile()
 	if err != nil {
@@ -114,11 +110,36 @@ func (s *Node) DestroyStack() {
 	}
 }
 
+// GetLockFile reads the lock file and reports whether it exists.
+func (s *Node) GetLockFile() (LockConfig, bool, error) {
+	var lockConfig LockConfig
+
+	data, readErr := os.ReadFile(s.LockFile)
+	if errors.Is(readErr, os.ErrNotExist) {
+		return lockConfig, false, nil
+	}
+	if readErr != nil {
+		return lockConfig, false, readErr
+	}
+	if err := yaml.Unmarshal(data, &lockConfig); err != nil {
+		return lockConfig, true, err
+	}
+	return lockConfig, true, nil
+}
+
+func parseNodeConfig(data []byte) (Node, error) {
+	node := Node{Project: Project{PruneEnabled: true}}
+	if err := yaml.Unmarshal(data, &node); err != nil {
+		return Node{}, err
+	}
+	return node, nil
+}
+
 func (s *Node) getComposeFiles() error {
 	s.stacks = make(map[string][]string)
 	composeFileDir := filepath.Join(
-		s.Project.Dir,
-		s.GitConfig.RepoPath,
+		s.Dir,
+		s.RepoPath,
 	)
 	return filepath.WalkDir(composeFileDir,
 		func(path string, d fs.DirEntry, err error) error {
@@ -143,20 +164,4 @@ func (s *Node) writeLockFile() (LockConfig, error) {
 		return lockConfig, writeErr
 	}
 	return lockConfig, marshallErr
-}
-
-func (s *Node) GetLockFile() (LockConfig, bool, error) {
-	var lockConfig LockConfig
-
-	data, readErr := os.ReadFile(s.LockFile)
-	if errors.Is(readErr, os.ErrNotExist) {
-		return lockConfig, false, nil
-	}
-	if readErr != nil {
-		return lockConfig, false, readErr
-	}
-	if err := yaml.Unmarshal(data, &lockConfig); err != nil {
-		return lockConfig, true, err
-	}
-	return lockConfig, true, nil
 }

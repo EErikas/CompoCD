@@ -10,41 +10,10 @@ import (
 	"github.com/getsops/sops/v3/decrypt"
 )
 
-func IsEncryptedComposeFile(path string) bool {
-	name := filepath.Base(path)
-	return strings.HasSuffix(name, ".sops.yaml") || strings.HasSuffix(name, ".sops.yml")
-}
-
-func IsSOPSFile(path string) bool {
-	return strings.Contains(strings.ToLower(filepath.Base(path)), "sops")
-}
-
-func formatForPath(path string) string {
-	name := strings.ToLower(filepath.Base(path))
-	switch {
-	case strings.HasSuffix(name, ".yaml"), strings.HasSuffix(name, ".yml"):
-		return "yaml"
-	case strings.HasSuffix(name, ".json"):
-		return "json"
-	case strings.HasSuffix(name, ".ini"):
-		return "ini"
-	case strings.HasSuffix(name, ".env"):
-		return "dotenv"
-	default:
-		return "binary"
-	}
-}
-
-func looksEncrypted(data []byte) bool {
-	text := string(data)
-	return strings.Contains(text, "ENC[") ||
-		strings.Contains(text, "\nsops:") ||
-		strings.Contains(text, "\nsops_") ||
-		strings.Contains(text, "\"sops\"")
-}
-
+// PrepareTemporaryInPlace decrypts an auxiliary SOPS file and returns a function
+// that restores the original encrypted contents and permissions.
 func PrepareTemporaryInPlace(path string) (func() error, error) {
-	if !IsSOPSFile(path) || IsEncryptedComposeFile(path) {
+	if !isSOPSFile(path) || isEncryptedComposeFile(path) {
 		return func() error { return nil }, nil
 	}
 
@@ -82,9 +51,13 @@ func PrepareTemporaryInPlace(path string) (func() error, error) {
 	}
 
 	if err := temp.Chmod(info.Mode().Perm()); err != nil {
-		temp.Close()
-		cleanupTemp()
-		return nil, fmt.Errorf("set temporary SOPS file mode: %w", err)
+		closeErr := temp.Close()
+		cleanupErr := cleanupTemp()
+		return nil, errors.Join(
+			fmt.Errorf("set temporary SOPS file mode: %w", err),
+			closeErr,
+			cleanupErr,
+		)
 	}
 	if _, err := temp.Write(cleartext); err != nil {
 		closeErr := temp.Close()
@@ -101,8 +74,11 @@ func PrepareTemporaryInPlace(path string) (func() error, error) {
 		)
 	}
 	if err := os.Rename(tempPath, path); err != nil {
-		cleanupTemp()
-		return nil, fmt.Errorf("replace SOPS file %q with plaintext: %w", path, err)
+		cleanupErr := cleanupTemp()
+		return nil, errors.Join(
+			fmt.Errorf("replace SOPS file %q with plaintext: %w", path, err),
+			cleanupErr,
+		)
 	}
 
 	restore := func() error {
@@ -112,4 +88,37 @@ func PrepareTemporaryInPlace(path string) (func() error, error) {
 		return os.Chmod(path, info.Mode().Perm())
 	}
 	return restore, nil
+}
+
+func isEncryptedComposeFile(path string) bool {
+	name := filepath.Base(path)
+	return strings.HasSuffix(name, ".sops.yaml") || strings.HasSuffix(name, ".sops.yml")
+}
+
+func isSOPSFile(path string) bool {
+	return strings.Contains(strings.ToLower(filepath.Base(path)), "sops")
+}
+
+func formatForPath(path string) string {
+	name := strings.ToLower(filepath.Base(path))
+	switch {
+	case strings.HasSuffix(name, ".yaml"), strings.HasSuffix(name, ".yml"):
+		return "yaml"
+	case strings.HasSuffix(name, ".json"):
+		return "json"
+	case strings.HasSuffix(name, ".ini"):
+		return "ini"
+	case strings.HasSuffix(name, ".env"):
+		return "dotenv"
+	default:
+		return "binary"
+	}
+}
+
+func looksEncrypted(data []byte) bool {
+	text := string(data)
+	return strings.Contains(text, "ENC[") ||
+		strings.Contains(text, "\nsops:") ||
+		strings.Contains(text, "\nsops_") ||
+		strings.Contains(text, "\"sops\"")
 }

@@ -7,12 +7,14 @@ import (
 	"github.com/moby/moby/client"
 )
 
+// Docker manages Docker Compose projects and Docker resource pruning.
 type Docker struct {
 	ctx     context.Context
 	client  client.APIClient
 	compose api.Compose
 }
 
+// PruneReport summarizes resources removed by a Docker prune operation.
 type PruneReport struct {
 	TotalSpaceReclaimed uint64
 	ContainersPruned    int

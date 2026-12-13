@@ -14,6 +14,78 @@ import (
 	sshtransport "github.com/go-git/go-git/v6/plumbing/transport/ssh"
 )
 
+// Init opens the configured repository or clones it into the configured disk path.
+func (cfg *GitConfig) Init() error {
+	if cfg.Repo == "" {
+		return fmt.Errorf("git repo is required")
+	}
+	if cfg.Branch == "" {
+		return fmt.Errorf("git branch is required")
+	}
+	if err := cfg.configureAuth(); err != nil {
+		return fmt.Errorf("auth error: %w", err)
+	}
+
+	repoExists, err := cfg.checkRepo()
+	if err != nil {
+		return err
+	}
+	if repoExists {
+		log.Print("Repo already exists, skipping cloning... ")
+		return nil
+	}
+
+	repository, err := git.PlainClone(cfg.DiskPath, &git.CloneOptions{
+		URL:           cfg.Repo,
+		ReferenceName: plumbing.NewBranchReferenceName(cfg.Branch),
+		SingleBranch:  true,
+		Depth:         1,
+		NoCheckout:    true,
+		ClientOptions: cfg.clientOptions(),
+	})
+	if err != nil {
+		return fmt.Errorf("clone repository: %w", err)
+	}
+	cfg.git = repository
+	return nil
+}
+
+// Fetch updates the configured branch and resets the worktree to its latest commit.
+func (cfg *GitConfig) Fetch() error {
+	if cfg.git == nil {
+		return fmt.Errorf("repository is not initialized")
+	}
+	branch := plumbing.NewBranchReferenceName(cfg.Branch)
+	remoteBranch := plumbing.NewRemoteReferenceName("origin", cfg.Branch)
+	refSpec := config.RefSpec("+" + branch.String() + ":" + remoteBranch.String())
+	if err := cfg.git.Fetch(&git.FetchOptions{
+		RemoteName:    "origin",
+		RefSpecs:      []config.RefSpec{refSpec},
+		Force:         true,
+		ClientOptions: cfg.clientOptions(),
+	}); err != nil && !errors.Is(err, git.NoErrAlreadyUpToDate) {
+		return fmt.Errorf("fetch repository: %w", err)
+	}
+	remoteRef, err := cfg.git.Reference(remoteBranch, false)
+	if err != nil {
+		return fmt.Errorf("find fetched branch %q: %w", cfg.Branch, err)
+	}
+
+	worktree, err := cfg.git.Worktree()
+	if err != nil {
+		return fmt.Errorf("open worktree: %w", err)
+	}
+	sparseDirs := sparseCheckoutDirectories(cfg.RepoPath)
+	if err := worktree.Checkout(&git.CheckoutOptions{
+		Hash:                      remoteRef.Hash(),
+		Force:                     true,
+		SparseCheckoutDirectories: sparseDirs,
+	}); err != nil {
+		return fmt.Errorf("reset worktree to fetched branch %q: %w", cfg.Branch, err)
+	}
+	return nil
+}
+
 func (cfg *GitConfig) configureAuth() error {
 	cfg.auth = nil
 	switch cfg.AuthType {
@@ -50,41 +122,6 @@ func (cfg *GitConfig) clientOptions() []client.Option {
 	return []client.Option{cfg.auth}
 }
 
-func (cfg *GitConfig) Init() error {
-	if cfg.Repo == "" {
-		return fmt.Errorf("git repo is required")
-	}
-	if cfg.Branch == "" {
-		return fmt.Errorf("git branch is required")
-	}
-	if err := cfg.configureAuth(); err != nil {
-		return fmt.Errorf("auth error: %w", err)
-	}
-
-	repoExists, err := cfg.checkRepo()
-	if err != nil {
-		return err
-	}
-	if repoExists {
-		log.Print("Repo already exists, skipping cloning... ")
-		return nil
-	}
-
-	repository, err := git.PlainClone(cfg.DiskPath, &git.CloneOptions{
-		URL:           cfg.Repo,
-		ReferenceName: plumbing.NewBranchReferenceName(cfg.Branch),
-		SingleBranch:  true,
-		Depth:         1,
-		NoCheckout:    true,
-		ClientOptions: cfg.clientOptions(),
-	})
-	if err != nil {
-		return fmt.Errorf("clone repository: %w", err)
-	}
-	cfg.git = repository
-	return nil
-}
-
 func (cfg *GitConfig) checkRepo() (bool, error) {
 	repository, err := git.PlainOpen(cfg.DiskPath)
 	if err == nil {
@@ -95,41 +132,6 @@ func (cfg *GitConfig) checkRepo() (bool, error) {
 		return false, nil
 	}
 	return false, fmt.Errorf("open repository: %w", err)
-}
-
-func (cfg *GitConfig) Fetch() error {
-	if cfg.git == nil {
-		return fmt.Errorf("repository is not initialized")
-	}
-	branch := plumbing.NewBranchReferenceName(cfg.Branch)
-	remoteBranch := plumbing.NewRemoteReferenceName("origin", cfg.Branch)
-	refSpec := config.RefSpec("+" + branch.String() + ":" + remoteBranch.String())
-	if err := cfg.git.Fetch(&git.FetchOptions{
-		RemoteName:    "origin",
-		RefSpecs:      []config.RefSpec{refSpec},
-		Force:         true,
-		ClientOptions: cfg.clientOptions(),
-	}); err != nil && !errors.Is(err, git.NoErrAlreadyUpToDate) {
-		return fmt.Errorf("fetch repository: %w", err)
-	}
-	remoteRef, err := cfg.git.Reference(remoteBranch, false)
-	if err != nil {
-		return fmt.Errorf("find fetched branch %q: %w", cfg.Branch, err)
-	}
-
-	worktree, err := cfg.git.Worktree()
-	if err != nil {
-		return fmt.Errorf("open worktree: %w", err)
-	}
-	sparseDirs := sparseCheckoutDirectories(cfg.RepoPath)
-	if err := worktree.Checkout(&git.CheckoutOptions{
-		Hash:                      remoteRef.Hash(),
-		Force:                     true,
-		SparseCheckoutDirectories: sparseDirs,
-	}); err != nil {
-		return fmt.Errorf("reset worktree to fetched branch %q: %w", cfg.Branch, err)
-	}
-	return nil
 }
 
 func sparseCheckoutDirectories(repoPath string) []string {

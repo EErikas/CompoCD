@@ -18,6 +18,7 @@ import (
 	"github.com/docker/compose/v5/pkg/compose"
 )
 
+// SetupDocker initializes the Docker CLI and Docker Compose service.
 func SetupDocker() Docker {
 	dockerCLI, err := command.NewDockerCli()
 	if err != nil {
@@ -41,15 +42,7 @@ func SetupDocker() Docker {
 
 }
 
-func (d *Docker) loadProject(name string, files []string, workingDir string) (*composetypes.Project, error) {
-
-	return d.compose.LoadProject(d.ctx, api.ProjectLoadOptions{
-		ConfigPaths: files,
-		ProjectName: name,
-		WorkingDir:  workingDir,
-	})
-}
-
+// StartService loads auxiliary SOPS files, starts a Docker Compose project, and restores encrypted files afterward.
 func (d *Docker) StartService(name string, files []string) (resultErr error) {
 	if len(files) == 0 {
 		return fmt.Errorf("no Compose files provided")
@@ -103,16 +96,7 @@ func (d *Docker) StartService(name string, files []string) (resultErr error) {
 	return nil
 }
 
-func restoreSOPSFilesInPlace(restores *[]func() error, resultErr *error) {
-	var restoreErr error
-	for _, restore := range slices.Backward(*restores) {
-		if err := restore(); err != nil {
-			restoreErr = errors.Join(restoreErr, fmt.Errorf("restore SOPS file: %w", err))
-		}
-	}
-	*resultErr = errors.Join(*resultErr, restoreErr)
-}
-
+// RemoveService stops and removes a Docker Compose project.
 func (d *Docker) RemoveService(name string) {
 
 	downOptions := api.DownOptions{
@@ -127,4 +111,22 @@ func (d *Docker) RemoveService(name string) {
 	}
 
 	log.Printf("Successfully removed project: %s", name)
+}
+
+func (d *Docker) loadProject(name string, files []string, workingDir string) (*composetypes.Project, error) {
+	return d.compose.LoadProject(d.ctx, api.ProjectLoadOptions{
+		ConfigPaths: files,
+		ProjectName: name,
+		WorkingDir:  workingDir,
+	})
+}
+
+func restoreSOPSFilesInPlace(restores *[]func() error, resultErr *error) {
+	var restoreErr error
+	for _, restore := range slices.Backward(*restores) {
+		if err := restore(); err != nil {
+			restoreErr = errors.Join(restoreErr, fmt.Errorf("restore SOPS file: %w", err))
+		}
+	}
+	*resultErr = errors.Join(*resultErr, restoreErr)
 }

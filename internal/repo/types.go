@@ -13,6 +13,7 @@ const (
 	authHTTPS authMethod = "https"
 )
 
+// GitConfig describes the source repository and authentication settings.
 type GitConfig struct {
 	Repo       string     `yaml:"repo" json:"repo"`
 	Branch     string     `yaml:"branch" json:"branch"`
