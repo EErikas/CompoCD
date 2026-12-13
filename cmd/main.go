@@ -49,12 +49,18 @@ func main() {
 		fmt.Println("Starting CompoCD")
 		switch {
 		case *fetchNow:
-			refresh(&n)
-			os.Exit(0)
+			if err := refresh(&n); err != nil {
+				fmt.Fprintf(os.Stderr, "Failed: %v\n", err)
+				os.Exit(1)
+			}
+			return
 		case *offline:
 			fmt.Println("Starting current local configuration without fetching...")
-			n.StartStack()
-			os.Exit(0)
+			if err := n.StartStack(); err != nil {
+				fmt.Fprintf(os.Stderr, "Failed to start stack: %v\n", err)
+				os.Exit(1)
+			}
+			return
 		case *destroy:
 			n.DestroyStack()
 			os.Exit(0)
@@ -68,18 +74,19 @@ func main() {
 		}
 	}
 }
-func refresh(n *stack.Node) {
+func refresh(n *stack.Node) error {
 	fmt.Printf("Fetching latest changes from %s\n", n.Repo)
 	if err := n.UpdateRepo(); err != nil {
-		fmt.Printf("Error: %v\n", err)
-		return
+		return err
 	}
 	fmt.Println("Starting Stack...")
-	n.StartStack()
+	return n.StartStack()
 }
 func loop(n *stack.Node) {
 	for {
-		refresh(n)
+		if err := refresh(n); err != nil {
+			fmt.Fprintf(os.Stderr, "Failed to refresh: %v\n", err)
+		}
 		fmt.Printf("Next check in %d seconds\n", n.RefreshInterval)
 		time.Sleep(time.Second * time.Duration(n.RefreshInterval))
 	}

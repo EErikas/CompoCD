@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"log"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/EErikas/CompoCD/internal/sops"
@@ -49,13 +50,7 @@ func (d *Docker) loadProject(name string, files []string, workingDir string) (*c
 	})
 }
 
-func (d *Docker) StartService(name string, files []string) {
-	if err := d.startService(name, files); err != nil {
-		log.Fatalf("Failed to start project %s: %v", name, err)
-	}
-}
-
-func (d *Docker) startService(name string, files []string) (resultErr error) {
+func (d *Docker) StartService(name string, files []string) (resultErr error) {
 	if len(files) == 0 {
 		return fmt.Errorf("no Compose files provided")
 	}
@@ -66,15 +61,7 @@ func (d *Docker) startService(name string, files []string) (resultErr error) {
 	}
 
 	restoreSOPSFiles := make([]func() error, 0)
-	defer func() {
-		var restoreErr error
-		for i := len(restoreSOPSFiles) - 1; i >= 0; i-- {
-			if err := restoreSOPSFiles[i](); err != nil {
-				restoreErr = errors.Join(restoreErr, fmt.Errorf("restore SOPS file: %w", err))
-			}
-		}
-		resultErr = errors.Join(resultErr, restoreErr)
-	}()
+	defer restoreSOPSFilesInPlace(&restoreSOPSFiles, &resultErr)
 	err = filepath.WalkDir(workingDir, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
@@ -114,6 +101,16 @@ func (d *Docker) startService(name string, files []string) (resultErr error) {
 
 	log.Printf("Successfully started project: %s", project.Name)
 	return nil
+}
+
+func restoreSOPSFilesInPlace(restores *[]func() error, resultErr *error) {
+	var restoreErr error
+	for _, restore := range slices.Backward(*restores) {
+		if err := restore(); err != nil {
+			restoreErr = errors.Join(restoreErr, fmt.Errorf("restore SOPS file: %w", err))
+		}
+	}
+	*resultErr = errors.Join(*resultErr, restoreErr)
 }
 
 func (d *Docker) RemoveService(name string) {

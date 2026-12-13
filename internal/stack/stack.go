@@ -52,13 +52,13 @@ func (s *Node) UpdateRepo() error {
 	return s.GitConfig.Fetch()
 }
 
-func (s *Node) StartStack() {
+func (s *Node) StartStack() error {
 	if err := s.getComposeFiles(); err != nil {
-		log.Fatalf("Failed to find Compose files: %v", err)
+		return fmt.Errorf("find Compose files: %w", err)
 	}
 	lockConfig, exists, err := s.GetLockFile()
 	if err != nil {
-		log.Fatalf("Failed due to error %e", err)
+		return fmt.Errorf("read lock file: %w", err)
 	}
 	incoming := slices.Collect(maps.Keys(s.stacks))
 	if exists {
@@ -70,21 +70,26 @@ func (s *Node) StartStack() {
 			}
 		}
 	}
-	s.writeLockFile()
+	if _, err := s.writeLockFile(); err != nil {
+		return fmt.Errorf("write lock file: %w", err)
+	}
 
 	for stack, files := range s.stacks {
-		s.StartService(stack, files)
+		if err := s.StartService(stack, files); err != nil {
+			return err
+		}
 	}
 
 	if s.PruneEnabled {
 		report, err := s.Prune()
 		if err != nil {
-			log.Fatalf("Failed to prune Docker resources: %v", err)
+			return fmt.Errorf("prune Docker resources: %w", err)
 		}
 		report.Print()
 	} else {
 		fmt.Println("Skipping Docker pruning (disabled in config)")
 	}
+	return nil
 }
 
 func (s *Node) DestroyStack() {
