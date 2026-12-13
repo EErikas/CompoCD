@@ -1,3 +1,4 @@
+---
 services:
     server:
         image: ghcr.io/eerikas/iventoy:latest

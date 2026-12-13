@@ -1,0 +1,17 @@
+---
+extends: default
+
+rules:
+  document-start:
+    present: true
+  indentation:
+    spaces: consistent
+    indent-sequences: true
+  line-length:
+    max: 160
+    allow-non-breakable-inline-mappings: true
+  truthy:
+    allowed-values:
+      - "true"
+      - "false"
+      - "on"

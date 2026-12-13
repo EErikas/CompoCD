@@ -1,3 +1,4 @@
+---
 services:
   try2hack:
     image: nginx:latest
