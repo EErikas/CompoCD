@@ -33,7 +33,23 @@ mkdir -p "$site_dir/keys"
 
 apt_root="$site_dir/apt"
 mkdir -p "$apt_root/pool/main"
-install -m 0644 "$packages_dir"/compocd-linux-*.deb "$apt_root/pool/main/"
+
+install_deb() {
+  local source=$1 expected_arch=$2 package_name package_version package_arch
+  package_name="$(dpkg-deb -f "$source" Package)"
+  package_version="$(dpkg-deb -f "$source" Version)"
+  package_arch="$(dpkg-deb -f "$source" Architecture)"
+  if [[ "$package_name" != compocd || "$package_arch" != "$expected_arch" ||
+    ! "$package_version" =~ ^[A-Za-z0-9.+:~_-]+$ ]]; then
+    printf 'Invalid DEB metadata in %s\n' "$source" >&2
+    exit 1
+  fi
+  install -m 0644 "$source" \
+    "$apt_root/pool/main/${package_name}_${package_version}_${package_arch}.deb"
+}
+
+install_deb "$packages_dir/compocd-linux-amd64.deb" amd64
+install_deb "$packages_dir/compocd-linux-arm64.deb" arm64
 
 for arch in amd64 arm64; do
   index_dir="$apt_root/dists/stable/main/binary-$arch"
@@ -42,6 +58,10 @@ for arch in amd64 arm64; do
     cd "$apt_root"
     dpkg-scanpackages --arch "$arch" pool > "$index_dir/Packages"
   )
+  if ! grep -q '^Package: compocd$' "$index_dir/Packages"; then
+    printf 'APT index for %s does not contain CompoCD\n' "$arch" >&2
+    exit 1
+  fi
   gzip --no-name --best --stdout "$index_dir/Packages" > "$index_dir/Packages.gz"
 done
 
