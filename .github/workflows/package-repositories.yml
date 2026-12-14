@@ -52,7 +52,7 @@ jobs:
             "$RUNNER_TEMP/compocd-output/release-assets"
 
       - name: Upload APT repository artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: compocd-apt-repository
           path: ${{ runner.temp }}/compocd-output/
@@ -96,7 +96,7 @@ jobs:
             "$RUNNER_TEMP/compocd-output/release-assets"
 
       - name: Upload RPM repository artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: compocd-rpm-repository
           path: ${{ runner.temp }}/compocd-output/
@@ -134,7 +134,7 @@ jobs:
             "$RUNNER_TEMP/compocd-output/release-assets"
 
       - name: Upload Alpine repository artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: compocd-alpine-repository
           path: ${{ runner.temp }}/compocd-output/
@@ -210,7 +210,7 @@ jobs:
           done
 
       - name: Upload combined package repository artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: compocd-package-repositories
           path: ${{ runner.temp }}/compocd-package-site/
