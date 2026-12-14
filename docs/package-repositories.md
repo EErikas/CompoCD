@@ -1,6 +1,6 @@
 # Linux package repositories
 
-CompoCD publishes signed package repositories for Debian/Ubuntu, RPM-based distributions, and Alpine Linux. The repositories contain the latest stable release and are updated after a release is published.
+CompoCD publishes signed package repositories for Debian/Ubuntu, DNF-based RPM distributions, and Alpine Linux. openSUSE can install the RPM directly from GitHub Releases. The repositories contain the latest stable release and are updated after a release is published.
 
 ## Debian and Ubuntu
 
@@ -10,12 +10,14 @@ Add the repository signing key and source:
 curl -fsSL https://eerikas.github.io/CompoCD/keys/compocd-archive-key.asc \
   | sudo gpg --dearmor --yes -o /usr/share/keyrings/compocd-archive-keyring.gpg
 
-echo "deb [arch=amd64,arm64 signed-by=/usr/share/keyrings/compocd-archive-keyring.gpg] https://eerikas.github.io/CompoCD/apt stable main" \
+echo "deb [arch=amd64,arm64 signed-by=/usr/share/keyrings/compocd-archive-keyring.gpg] https://github.com/EErikas/CompoCD/releases/latest/download ./" \
   | sudo tee /etc/apt/sources.list.d/compocd.list
 
 sudo apt update
 sudo apt install compocd
 ```
+
+APT metadata is published as small assets on each GitHub Release. APT downloads the `.deb` files directly from the same release.
 
 ## Fedora, Rocky Linux, AlmaLinux, and DNF-based distributions
 
@@ -37,21 +39,29 @@ sudo dnf install compocd
 
 The repository metadata is GPG-signed. DNF verifies package checksums against that signed metadata.
 
+RPM repository metadata is hosted on GitHub Pages; its package links point directly to the matching GitHub Release.
+
 ## openSUSE
 
-On openSUSE, import the repository signing key before adding the repository:
+Zypper currently cannot download the release-hosted RPMs through the RPM
+repository metadata. Install the release asset directly with Zypper instead:
 
 ```sh
-sudo curl -fsSL https://eerikas.github.io/CompoCD/keys/compocd-archive-key.asc \
-  -o /tmp/compocd-archive-key.asc
-sudo rpm --import /tmp/compocd-archive-key.asc
-sudo zypper addrepo --refresh --gpgcheck \
-  https://eerikas.github.io/CompoCD/rpm/ compocd
-sudo zypper --gpg-auto-import-keys refresh compocd
-sudo zypper --non-interactive install compocd
+case "$(uname -m)" in
+  x86_64) arch=amd64 ;;
+  aarch64) arch=arm64 ;;
+  *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;;
+esac
+
+sudo zypper --no-gpg-checks install \
+  "https://github.com/EErikas/CompoCD/releases/latest/download/compocd-linux-${arch}.rpm"
+compocd --version
 ```
 
-The openSUSE Leap container test succeeded after importing the key. If running as root in a container, omit `sudo`.
+The RPM is downloaded over HTTPS directly from the latest GitHub Release. The
+RPM itself is not signed, so Zypper's package-signature check is disabled for
+this install. This does not configure a repository for automatic updates;
+repeat the command to install a later release. Omit `sudo` when running as root.
 
 ## Alpine Linux
 
@@ -61,14 +71,14 @@ Install the repository signing key and add the repository:
 sudo install -d -m 0755 /etc/apk/keys
 sudo curl -fsSL https://eerikas.github.io/CompoCD/keys/compocd.rsa.pub \
   -o /etc/apk/keys/compocd.rsa.pub
-echo "https://eerikas.github.io/CompoCD/alpine/stable/main" \
+echo "v3 https://eerikas.github.io/CompoCD/alpine/stable/main" \
   | sudo tee -a /etc/apk/repositories
 
 sudo apk update
 sudo apk add compocd
 ```
 
-Alpine repository indexes are signed and contain checksums for the packages they list. After a new release has been published and the Pages deployment has completed, update an existing installation with:
+The Alpine repository uses signed v3 indexes and requires Alpine 3.23 or later (apk-tools 3). The APK packages are downloaded directly from GitHub Releases. After the repository publishing workflow has completed, update an existing installation with:
 
 ```sh
 sudo apk update
