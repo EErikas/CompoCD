@@ -1,0 +1,218 @@
+---
+name: Build package repositories
+
+on:
+  workflow_call:
+    inputs:
+      release_tag:
+        description: Release tag whose packages will be indexed
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  apt-repository:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Download DEB packages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/compocd-packages"
+          gh release download "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "compocd-linux-amd64.deb" \
+            --pattern "compocd-linux-arm64.deb" \
+            --dir "$RUNNER_TEMP/compocd-packages"
+
+      - name: Install APT repository tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            apt-utils \
+            dpkg-dev
+
+      - name: Build and sign APT metadata
+        env:
+          APT_RPM_SIGNING_PRIVATE_KEY: ${{ secrets.APT_RPM_SIGNING_PRIVATE_KEY }}
+          APT_RPM_SIGNING_PASSPHRASE: ${{ secrets.APT_RPM_SIGNING_PASSPHRASE }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          bash .github/scripts/publish-deb-repository.sh \
+            "$RUNNER_TEMP/compocd-packages" \
+            "$RUNNER_TEMP/compocd-output/site" \
+            "$RUNNER_TEMP/compocd-output/release-assets"
+
+      - name: Upload APT repository artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: compocd-apt-repository
+          path: ${{ runner.temp }}/compocd-output/
+          if-no-files-found: error
+          retention-days: 1
+
+  rpm-repository:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Download RPM packages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/compocd-packages"
+          gh release download "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "compocd-linux-amd64.rpm" \
+            --pattern "compocd-linux-arm64.rpm" \
+            --dir "$RUNNER_TEMP/compocd-packages"
+
+      - name: Install RPM repository tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends createrepo-c
+
+      - name: Build and sign RPM metadata
+        env:
+          APT_RPM_SIGNING_PRIVATE_KEY: ${{ secrets.APT_RPM_SIGNING_PRIVATE_KEY }}
+          APT_RPM_SIGNING_PASSPHRASE: ${{ secrets.APT_RPM_SIGNING_PASSPHRASE }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          bash .github/scripts/publish-rpm-repository.sh \
+            "$RUNNER_TEMP/compocd-packages" \
+            "$RUNNER_TEMP/compocd-output/site" \
+            "$RUNNER_TEMP/compocd-output/release-assets"
+
+      - name: Upload RPM repository artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: compocd-rpm-repository
+          path: ${{ runner.temp }}/compocd-output/
+          if-no-files-found: error
+          retention-days: 1
+
+  alpine-repository:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Download APK packages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/compocd-packages"
+          gh release download "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "compocd-linux-amd64.apk" \
+            --pattern "compocd-linux-arm64.apk" \
+            --dir "$RUNNER_TEMP/compocd-packages"
+
+      - name: Build and sign Alpine metadata
+        env:
+          APK_SIGNING_PRIVATE_KEY: ${{ secrets.APK_SIGNING_PRIVATE_KEY }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          bash .github/scripts/publish-apk-repository.sh \
+            "$RUNNER_TEMP/compocd-packages" \
+            "$RUNNER_TEMP/compocd-output/site" \
+            "$RUNNER_TEMP/compocd-output/release-assets"
+
+      - name: Upload Alpine repository artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: compocd-alpine-repository
+          path: ${{ runner.temp }}/compocd-output/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish-release-assets:
+    needs:
+      - apt-repository
+      - rpm-repository
+      - alpine-repository
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download APT repository artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: compocd-apt-repository
+          path: ${{ runner.temp }}/compocd-apt
+
+      - name: Download Alpine repository artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: compocd-alpine-repository
+          path: ${{ runner.temp }}/compocd-alpine
+
+      - name: Publish APT metadata and Alpine package assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          gh release upload "$RELEASE_TAG" \
+            "$RUNNER_TEMP/compocd-apt/release-assets/"* \
+            "$RUNNER_TEMP/compocd-alpine/release-assets/"* \
+            --repo "$GITHUB_REPOSITORY" \
+            --clobber
+
+  assemble-repository-artifact:
+    needs:
+      - apt-repository
+      - rpm-repository
+      - alpine-repository
+      - publish-release-assets
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download APT repository artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: compocd-apt-repository
+          path: ${{ runner.temp }}/compocd-repositories/apt
+
+      - name: Download RPM repository artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: compocd-rpm-repository
+          path: ${{ runner.temp }}/compocd-repositories/rpm
+
+      - name: Download Alpine repository artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: compocd-alpine-repository
+          path: ${{ runner.temp }}/compocd-repositories/alpine
+
+      - name: Assemble repository site
+        run: |
+          mkdir -p "$RUNNER_TEMP/compocd-package-site"
+          for repository in apt rpm alpine; do
+            cp -a "$RUNNER_TEMP/compocd-repositories/$repository/site/." \
+              "$RUNNER_TEMP/compocd-package-site/"
+          done
+
+      - name: Upload combined package repository artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: compocd-package-repositories
+          path: ${{ runner.temp }}/compocd-package-site/
+          if-no-files-found: error
+          retention-days: 1

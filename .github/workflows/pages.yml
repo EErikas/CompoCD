@@ -9,8 +9,9 @@ on:
       - "docs/**"
       - "tool-requiremetns.txt"
       - "mkdocs.yml"
-      - ".github/scripts/publish-package-repositories.sh"
+      - ".github/scripts/**"
       - ".github/workflows/pages.yml"
+      - ".github/workflows/package-repositories.yml"
   workflow_run:
     workflows:
       - Release
@@ -20,15 +21,13 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: github-pages
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  resolve-release:
     if: >-
       (
         github.event_name != 'workflow_run' ||
@@ -43,16 +42,33 @@ jobs:
         github.event_name != 'workflow_dispatch' ||
         github.ref == 'refs/heads/main'
       )
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - name: Resolve release tag
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != "workflow_run" ]]; then
+            RELEASE_TAG="$(gh release view \
+              --repo "$GITHUB_REPOSITORY" \
+              --json tagName --jq .tagName)"
+          fi
+          if [[ ! "$RELEASE_TAG" =~ ^v[A-Za-z0-9._+-]+$ ]]; then
+            echo "Could not resolve a valid release tag." >&2
+            exit 1
+          fi
+          echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+
+  build-docs:
+    needs: resolve-release
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
         uses: actions/checkout@v7
-
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v6
 
       - name: Set up Python
         uses: actions/setup-python@v6
@@ -65,45 +81,54 @@ jobs:
       - name: Build documentation
         run: mkdocs build --strict
 
-      - name: Download Linux release packages
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ github.event.workflow_run.head_branch }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/compocd-packages"
-          if [[ "$GITHUB_EVENT_NAME" != "workflow_run" ]]; then
-            RELEASE_TAG="$(gh release view \
-              --repo "$GITHUB_REPOSITORY" \
-              --json tagName --jq .tagName)"
-          fi
-          if [[ "$RELEASE_TAG" != v* ]]; then
-            echo "Could not resolve a version tag for the package assets." >&2
-            exit 1
-          fi
-          gh release download "$RELEASE_TAG" \
-            --repo "$GITHUB_REPOSITORY" \
-            --pattern "compocd-linux-amd64.deb" \
-            --pattern "compocd-linux-arm64.deb" \
-            --pattern "compocd-linux-amd64.rpm" \
-            --pattern "compocd-linux-arm64.rpm" \
-            --pattern "compocd-linux-amd64.apk" \
-            --pattern "compocd-linux-arm64.apk" \
-            --dir "$RUNNER_TEMP/compocd-packages"
+      - name: Upload documentation artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: compocd-docs
+          path: site/
+          if-no-files-found: error
+          retention-days: 1
 
-      - name: Install repository tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends \
-            apt-utils \
-            createrepo-c \
-            dpkg-dev
+  package-repositories:
+    needs: resolve-release
+    uses: ./.github/workflows/package-repositories.yml
+    with:
+      release_tag: ${{ needs.resolve-release.outputs.tag }}
+    secrets: inherit
+    permissions:
+      contents: write
 
-      - name: Build and sign package repositories
-        env:
-          APT_RPM_SIGNING_PRIVATE_KEY: ${{ secrets.APT_RPM_SIGNING_PRIVATE_KEY }}
-          APT_RPM_SIGNING_PASSPHRASE: ${{ secrets.APT_RPM_SIGNING_PASSPHRASE }}
-          APK_SIGNING_PRIVATE_KEY: ${{ secrets.APK_SIGNING_PRIVATE_KEY }}
-        run: bash .github/scripts/publish-package-repositories.sh "$RUNNER_TEMP/compocd-packages" site
+  deploy:
+    needs:
+      - resolve-release
+      - build-docs
+      - package-repositories
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v6
+
+      - name: Download documentation artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: compocd-docs
+          path: site
+
+      - name: Download package repository artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: compocd-package-repositories
+          path: ${{ runner.temp }}/compocd-repositories
+
+      - name: Assemble Pages site
+        run: cp -a "$RUNNER_TEMP/compocd-repositories/." site/
 
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v5
