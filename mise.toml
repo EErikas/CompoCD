@@ -1,0 +1,28 @@
+[tools]
+python = "3.13"
+go = "1.27.3"
+golangci-lint = "latest"
+
+[tasks.docs-setup]
+description = "Create a local virtual environment and install documentation and YAML lint dependencies"
+run = "python -m venv .venv && .venv/bin/python -m pip install -r tool-requiremetns.txt"
+
+[tasks.docs-serve]
+description = "Serve the documentation locally with live reload"
+run = ".venv/bin/mkdocs serve"
+
+[tasks.docs-build]
+description = "Build the documentation site with strict validation"
+run = ".venv/bin/mkdocs build --strict"
+
+[tasks.go-lint]
+description = "Lint Go code"
+run = "golangci-lint run"
+
+[tasks.go-build]
+description = "Build all Go packages"
+run = "go build ./..."
+
+[tasks.yaml-lint]
+description = "Lint YAML files"
+run = ".venv/bin/yamllint -c .yamllint.yml ."
