@@ -104,6 +104,7 @@ jobs:
       - build-docs
       - package-repositories
     permissions:
+      actions: read
       contents: read
       pages: write
       id-token: write
@@ -116,13 +117,13 @@ jobs:
         uses: actions/configure-pages@v6
 
       - name: Download documentation artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: compocd-docs
           path: site
 
       - name: Download package repository artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: compocd-package-repositories
           path: ${{ runner.temp }}/compocd-repositories
@@ -134,6 +135,23 @@ jobs:
         uses: actions/upload-pages-artifact@v5
         with:
           path: site
+
+      - name: Wait for Pages artifact availability
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for attempt in {1..15}; do
+            if artifact_count="$(gh api \
+              "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" \
+              --jq '[.artifacts[] | select(.name == "github-pages" and .expired == false)] | length' \
+              2>/dev/null)" && [[ "$artifact_count" == "1" ]]; then
+              echo "Pages artifact is available."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "The uploaded Pages artifact did not become available in the Actions API." >&2
+          exit 1
 
       - name: Deploy to GitHub Pages
         id: deployment

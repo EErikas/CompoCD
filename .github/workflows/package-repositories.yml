@@ -151,13 +151,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download APT repository artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: compocd-apt-repository
           path: ${{ runner.temp }}/compocd-apt
 
       - name: Download Alpine repository artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: compocd-alpine-repository
           path: ${{ runner.temp }}/compocd-alpine
@@ -184,19 +184,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download APT repository artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: compocd-apt-repository
           path: ${{ runner.temp }}/compocd-repositories/apt
 
       - name: Download RPM repository artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: compocd-rpm-repository
           path: ${{ runner.temp }}/compocd-repositories/rpm
 
       - name: Download Alpine repository artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: compocd-alpine-repository
           path: ${{ runner.temp }}/compocd-repositories/alpine
