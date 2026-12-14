@@ -14,17 +14,18 @@ permissions:
 
 jobs:
   apt-repository:
+    name: Build APT repository
     permissions:
       contents: read
     runs-on: ubuntu-latest
     steps:
-      - name: Check out source
+      - name: Check out repository scripts
         uses: actions/checkout@v7
         with:
           sparse-checkout: .github/scripts/**
           sparse-checkout-cone-mode: false
 
-      - name: Download DEB packages
+      - name: Download Debian packages
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ inputs.release_tag }}
@@ -43,7 +44,7 @@ jobs:
             apt-utils \
             dpkg-dev
 
-      - name: Build and sign APT metadata
+      - name: Generate and sign APT metadata
         env:
           APT_RPM_SIGNING_PRIVATE_KEY: ${{ secrets.APT_RPM_SIGNING_PRIVATE_KEY }}
           APT_RPM_SIGNING_PASSPHRASE: ${{ secrets.APT_RPM_SIGNING_PASSPHRASE }}
@@ -63,11 +64,12 @@ jobs:
           retention-days: 1
 
   rpm-repository:
+    name: Build RPM repository
     permissions:
       contents: read
     runs-on: ubuntu-latest
     steps:
-      - name: Check out source
+      - name: Check out repository scripts
         uses: actions/checkout@v7
         with:
           sparse-checkout: .github/scripts/**
@@ -90,7 +92,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends createrepo-c
 
-      - name: Build and sign RPM metadata
+      - name: Generate and sign RPM metadata
         env:
           APT_RPM_SIGNING_PRIVATE_KEY: ${{ secrets.APT_RPM_SIGNING_PRIVATE_KEY }}
           APT_RPM_SIGNING_PASSPHRASE: ${{ secrets.APT_RPM_SIGNING_PASSPHRASE }}
@@ -110,17 +112,18 @@ jobs:
           retention-days: 1
 
   alpine-repository:
+    name: Build Alpine repository
     permissions:
       contents: read
     runs-on: ubuntu-latest
     steps:
-      - name: Check out source
+      - name: Check out repository scripts
         uses: actions/checkout@v7
         with:
           sparse-checkout: .github/scripts/**
           sparse-checkout-cone-mode: false
 
-      - name: Download APK packages
+      - name: Download Alpine packages
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ inputs.release_tag }}
@@ -132,7 +135,7 @@ jobs:
             --pattern "compocd-linux-arm64.apk" \
             --dir "$RUNNER_TEMP/compocd-packages"
 
-      - name: Build and sign Alpine metadata
+      - name: Generate and sign Alpine metadata
         env:
           APK_SIGNING_PRIVATE_KEY: ${{ secrets.APK_SIGNING_PRIVATE_KEY }}
           RELEASE_TAG: ${{ inputs.release_tag }}
@@ -151,6 +154,7 @@ jobs:
           retention-days: 1
 
   publish-release-assets:
+    name: Publish release repository assets
     needs:
       - apt-repository
       - rpm-repository
@@ -159,19 +163,19 @@ jobs:
       contents: write
     runs-on: ubuntu-latest
     steps:
-      - name: Download APT repository artifact
+      - name: Download APT repository metadata
         uses: actions/download-artifact@v8
         with:
           name: compocd-apt-repository
           path: ${{ runner.temp }}/compocd-apt
 
-      - name: Download Alpine repository artifact
+      - name: Download Alpine repository assets
         uses: actions/download-artifact@v8
         with:
           name: compocd-alpine-repository
           path: ${{ runner.temp }}/compocd-alpine
 
-      - name: Publish APT metadata and Alpine package assets
+      - name: Upload APT metadata and Alpine package assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ inputs.release_tag }}
@@ -183,6 +187,7 @@ jobs:
             --clobber
 
   assemble-repository-artifact:
+    name: Assemble package repository site
     needs:
       - apt-repository
       - rpm-repository
@@ -192,19 +197,19 @@ jobs:
       contents: read
     runs-on: ubuntu-latest
     steps:
-      - name: Download APT repository artifact
+      - name: Download APT repository metadata
         uses: actions/download-artifact@v8
         with:
           name: compocd-apt-repository
           path: ${{ runner.temp }}/compocd-repositories/apt
 
-      - name: Download RPM repository artifact
+      - name: Download RPM repository metadata
         uses: actions/download-artifact@v8
         with:
           name: compocd-rpm-repository
           path: ${{ runner.temp }}/compocd-repositories/rpm
 
-      - name: Download Alpine repository artifact
+      - name: Download Alpine repository metadata
         uses: actions/download-artifact@v8
         with:
           name: compocd-alpine-repository

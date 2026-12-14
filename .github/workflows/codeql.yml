@@ -22,22 +22,22 @@ jobs:
     name: Analyze Go
     runs-on: ubuntu-latest
     steps:
-      - name: Check out source
+      - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Set up Go
+      - name: Set up Go toolchain
         uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
 
-      - name: Initialize CodeQL
+      - name: Initialize CodeQL analysis
         uses: github/codeql-action/init@v4
         with:
           languages: go
 
-      - name: Build
+      - name: Build Go code for analysis
         uses: github/codeql-action/autobuild@v4
 
-      - name: Perform CodeQL analysis
+      - name: Analyze code with CodeQL
         uses: github/codeql-action/analyze@v4

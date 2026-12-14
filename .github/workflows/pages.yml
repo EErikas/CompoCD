@@ -30,6 +30,7 @@ concurrency:
 
 jobs:
   resolve-release:
+    name: Resolve latest release
     if: >-
       (
         github.event_name != 'workflow_run' ||
@@ -49,7 +50,7 @@ jobs:
       tag: ${{ steps.release.outputs.tag }}
       version: ${{ steps.release.outputs.version }}
     steps:
-      - name: Resolve release tag
+      - name: Resolve release tag and version
         id: release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -68,10 +69,11 @@ jobs:
           echo "version=${RELEASE_TAG#v}" >> "$GITHUB_OUTPUT"
 
   build-docs:
+    name: Build documentation
     needs: resolve-release
     runs-on: ubuntu-latest
     steps:
-      - name: Check out source
+      - name: Check out repository
         uses: actions/checkout@v7
 
       - name: Set up Python
@@ -82,7 +84,7 @@ jobs:
       - name: Install documentation dependencies
         run: python -m pip install -r tool-requiremetns.txt
 
-      - name: Build documentation
+      - name: Build documentation site
         run: mkdocs build --strict
 
       - name: Upload documentation artifact
@@ -94,6 +96,7 @@ jobs:
           retention-days: 1
 
   package-repositories:
+    name: Build package repositories
     needs: resolve-release
     uses: ./.github/workflows/package-repositories.yml
     with:
@@ -103,6 +106,7 @@ jobs:
       contents: write
 
   deploy:
+    name: Deploy GitHub Pages
     needs:
       - resolve-release
       - build-docs
@@ -120,27 +124,27 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6
 
-      - name: Download documentation artifact
+      - name: Download documentation site
         uses: actions/download-artifact@v8
         with:
           name: compocd-docs
           path: site
 
-      - name: Download package repository artifact
+      - name: Download package repositories
         uses: actions/download-artifact@v8
         with:
           name: compocd-package-repositories
           path: ${{ runner.temp }}/compocd-repositories
 
-      - name: Assemble Pages site
+      - name: Assemble GitHub Pages site
         run: cp -a "$RUNNER_TEMP/compocd-repositories/." site/
 
-      - name: Upload site artifact
+      - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
-      - name: Wait for Pages artifact availability
+      - name: Wait for GitHub Pages artifact availability
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -162,6 +166,7 @@ jobs:
         uses: actions/deploy-pages@v5
 
   test-package-repositories:
+    name: Test published package installs
     needs:
       - resolve-release
       - deploy

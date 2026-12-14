@@ -17,16 +17,16 @@ jobs:
     name: Go lint
     runs-on: ubuntu-latest
     steps:
-      - name: Check out source
+      - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Set up Go
+      - name: Set up Go toolchain
         uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
 
-      - name: Run golangci-lint
+      - name: Lint Go code
         uses: golangci/golangci-lint-action@v9
         with:
           version: latest
@@ -36,10 +36,10 @@ jobs:
     needs: go-lint
     runs-on: ubuntu-latest
     steps:
-      - name: Check out source
+      - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Set up Go
+      - name: Set up Go toolchain
         uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
