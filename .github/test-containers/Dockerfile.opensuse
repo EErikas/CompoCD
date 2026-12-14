@@ -1,0 +1,10 @@
+FROM opensuse/leap:16.1
+
+ARG TARGETARCH
+
+RUN zypper --non-interactive install ca-certificates
+
+RUN zypper --no-gpg-checks --non-interactive install \
+    "https://github.com/EErikas/CompoCD/releases/latest/download/compocd-linux-${TARGETARCH}.rpm"
+
+CMD ["compocd", "--version"]

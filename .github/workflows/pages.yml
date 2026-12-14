@@ -12,6 +12,8 @@ on:
       - ".github/scripts/**"
       - ".github/workflows/pages.yml"
       - ".github/workflows/package-repositories.yml"
+      - ".github/workflows/test-package-repositories.yml"
+      - ".github/test-containers/**"
   workflow_run:
     workflows:
       - Release
@@ -45,6 +47,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.release.outputs.tag }}
+      version: ${{ steps.release.outputs.version }}
     steps:
       - name: Resolve release tag
         id: release
@@ -62,6 +65,7 @@ jobs:
             exit 1
           fi
           echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${RELEASE_TAG#v}" >> "$GITHUB_OUTPUT"
 
   build-docs:
     needs: resolve-release
@@ -156,3 +160,11 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+
+  test-package-repositories:
+    needs:
+      - resolve-release
+      - deploy
+    uses: ./.github/workflows/test-package-repositories.yml
+    with:
+      expected_version: ${{ needs.resolve-release.outputs.version }}

@@ -1,0 +1,18 @@
+FROM alpine:3.23
+
+RUN apk add ca-certificates curl
+
+RUN install -d -m 0755 /etc/apk/keys
+
+RUN curl -fsSL https://eerikas.github.io/CompoCD/keys/compocd.rsa.pub \
+    -o /etc/apk/keys/compocd.rsa.pub
+
+RUN printf '%s\n' \
+    'v3 https://eerikas.github.io/CompoCD/alpine/stable/main' \
+    >> /etc/apk/repositories
+
+RUN apk update
+
+RUN apk add compocd
+
+CMD ["compocd", "--version"]

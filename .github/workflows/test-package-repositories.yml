@@ -1,0 +1,67 @@
+---
+name: Test package repositories
+
+on:
+  workflow_call:
+    inputs:
+      expected_version:
+        description: CompoCD version expected from the latest release
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        distro:
+          - debian
+          - ubuntu
+          - fedora
+          - almalinux
+          - opensuse
+          - alpine
+        architecture:
+          - amd64
+          - arm64
+    env:
+      EXPECTED_VERSION: ${{ inputs.expected_version }}
+      DISTRO: ${{ matrix.distro }}
+      ARCHITECTURE: ${{ matrix.architecture }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/test-containers/**
+          sparse-checkout-cone-mode: false
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build package installation test image
+        run: |
+          docker buildx build \
+            --platform "linux/$ARCHITECTURE" \
+            --load \
+            --file ".github/test-containers/Dockerfile.$DISTRO" \
+            --tag "compocd-test-$DISTRO" \
+            .github/test-containers
+
+      - name: Run package version test
+        run: |
+          actual_version="$(docker run --platform "linux/$ARCHITECTURE" --rm "compocd-test-$DISTRO")"
+          expected_version="CompoCD $EXPECTED_VERSION"
+          if [[ "$actual_version" != "$expected_version" ]]; then
+            echo "Expected '$expected_version', got '$actual_version'." >&2
+            exit 1
+          fi
+          echo "Verified $actual_version."

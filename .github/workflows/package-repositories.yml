@@ -20,6 +20,9 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts/**
+          sparse-checkout-cone-mode: false
 
       - name: Download DEB packages
         env:
@@ -66,6 +69,9 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts/**
+          sparse-checkout-cone-mode: false
 
       - name: Download RPM packages
         env:
@@ -110,6 +116,9 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts/**
+          sparse-checkout-cone-mode: false
 
       - name: Download APK packages
         env:
