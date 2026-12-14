@@ -33,7 +33,8 @@ install_deb "$REPO_PACKAGES_DIR/compocd-linux-arm64.deb" arm64
 
 (
   cd "$apt_packages_dir"
-  dpkg-scanpackages . /dev/null
+  dpkg-scanpackages --arch amd64 . /dev/null
+  dpkg-scanpackages --arch arm64 . /dev/null
 ) | awk '
   $1 == "Architecture:" { arch = $2 }
   $1 == "Filename:" {
