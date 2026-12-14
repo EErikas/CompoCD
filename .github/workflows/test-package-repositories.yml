@@ -14,6 +14,7 @@ permissions:
 
 jobs:
   test:
+    name: Test ${{ matrix.distro }}-${{ matrix.architecture }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -39,13 +40,16 @@ jobs:
           sparse-checkout: .github/test-containers/**
           sparse-checkout-cone-mode: false
 
+      - name: Initialize test result
+        run: printf 'Not run\tFAIL\n' > "$RUNNER_TEMP/package-test-$DISTRO-$ARCHITECTURE.tsv"
+
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
+        uses: docker/setup-qemu-action@v4
         with:
           platforms: arm64
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Build package installation test image
         run: |
@@ -58,10 +62,70 @@ jobs:
 
       - name: Run package version test
         run: |
-          actual_version="$(docker run --platform "linux/$ARCHITECTURE" --rm "compocd-test-$DISTRO")"
           expected_version="CompoCD $EXPECTED_VERSION"
-          if [[ "$actual_version" != "$expected_version" ]]; then
+          if actual_version="$(docker run --platform "linux/$ARCHITECTURE" --rm "compocd-test-$DISTRO")"; then
+            if [[ "$actual_version" == "$expected_version" ]]; then
+              result=PASS
+            else
+              result=FAIL
+            fi
+          else
+            actual_version="Command failed"
+            result=FAIL
+          fi
+          printf '%s\t%s\n' "$actual_version" "$result" \
+            > "$RUNNER_TEMP/package-test-$DISTRO-$ARCHITECTURE.tsv"
+          if [[ "$result" != PASS ]]; then
             echo "Expected '$expected_version', got '$actual_version'." >&2
             exit 1
           fi
           echo "Verified $actual_version."
+
+      - name: Upload test result
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: package-test-${{ matrix.distro }}-${{ matrix.architecture }}
+          path: ${{ runner.temp }}/package-test-${{ matrix.distro }}-${{ matrix.architecture }}.tsv
+          if-no-files-found: error
+          retention-days: 1
+
+  summary:
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    env:
+      EXPECTED_VERSION: ${{ inputs.expected_version }}
+    steps:
+      - name: Download matrix test results
+        if: always()
+        uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          pattern: package-test-*
+          path: ${{ runner.temp }}/package-test-results
+          merge-multiple: true
+
+      - name: Write package test summary
+        run: |
+          results_dir="$RUNNER_TEMP/package-test-results"
+          {
+            echo "## Package repository test results"
+            echo
+            echo "| Distro | Architecture | Expected version | Actual version | Result |"
+            echo "| --- | --- | --- | --- | --- |"
+            for distro in debian ubuntu fedora almalinux opensuse alpine; do
+              for architecture in amd64 arm64; do
+                result_file="$results_dir/package-test-$distro-$architecture.tsv"
+                if [[ -f "$result_file" ]]; then
+                  IFS=$'\t' read -r actual_version result < "$result_file"
+                else
+                  actual_version="No result"
+                  result=FAIL
+                fi
+                printf '| %s | %s | %s | %s | %s |\n' \
+                  "$distro" "$architecture" "CompoCD $EXPECTED_VERSION" \
+                  "$actual_version" "$result"
+              done
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
