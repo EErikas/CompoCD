@@ -57,10 +57,10 @@ func (s *Node) StartStack() error {
 	}
 	incoming := slices.Collect(maps.Keys(s.stacks))
 	if exists {
-		fmt.Println("Reading existing lockfile")
+		log.Println("Reading existing lockfile")
 		for _, i := range lockConfig.Stacks {
 			if !slices.Contains(incoming, i) {
-				fmt.Printf("Removing %s", i)
+				log.Printf("Removing %s", i)
 				s.RemoveService(i)
 			}
 		}
@@ -82,7 +82,7 @@ func (s *Node) StartStack() error {
 		}
 		report.Print()
 	} else {
-		fmt.Println("Skipping Docker pruning (disabled in config)")
+		log.Println("Skipping Docker pruning (disabled in config)")
 	}
 	return nil
 }
@@ -100,7 +100,7 @@ func (s *Node) DestroyStack() {
 		lockConfig.Stacks = slices.Collect(maps.Keys(s.stacks))
 	}
 	for _, name := range lockConfig.Stacks {
-		fmt.Printf("Removing %s\n...", name)
+		log.Printf("Removing %s...", name)
 		s.RemoveService(name)
 	}
 

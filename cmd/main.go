@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"log"
 	"os"
 	"time"
 
@@ -33,8 +34,7 @@ func main() {
 		dockerClient := docker.SetupDocker()
 		report, err := dockerClient.Prune()
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "Failed to prune Docker resources: %v\n", err)
-			os.Exit(1)
+			log.Fatalf("Failed to prune Docker resources: %v", err)
 		}
 		report.Print()
 		return
@@ -46,19 +46,17 @@ func main() {
 	}
 
 	if n, err := stack.SetupNode(configFile); err == nil {
-		fmt.Println("Starting CompoCD")
+		log.Println("Starting CompoCD")
 		switch {
 		case *fetchNow:
 			if err := refresh(&n); err != nil {
-				fmt.Fprintf(os.Stderr, "Failed: %v\n", err)
-				os.Exit(1)
+				log.Fatalf("Failed: %v", err)
 			}
 			return
 		case *offline:
-			fmt.Println("Starting current local configuration without fetching...")
+			log.Println("Starting current local configuration without fetching...")
 			if err := n.StartStack(); err != nil {
-				fmt.Fprintf(os.Stderr, "Failed to start stack: %v\n", err)
-				os.Exit(1)
+				log.Fatalf("Failed to start stack: %v", err)
 			}
 			return
 		case *destroy:
@@ -68,26 +66,26 @@ func main() {
 			loop(&n)
 			os.Exit(0)
 		default:
-			fmt.Println("Please select one of the following options:")
+			log.Println("Please select one of the following options:")
 			flag.Usage()
 			os.Exit(2)
 		}
 	}
 }
 func refresh(n *stack.Node) error {
-	fmt.Printf("Fetching latest changes from %s\n", n.Repo)
+	log.Printf("Fetching latest changes from %s", n.Repo)
 	if err := n.UpdateRepo(); err != nil {
 		return err
 	}
-	fmt.Println("Starting Stack...")
+	log.Println("Starting Stack...")
 	return n.StartStack()
 }
 func loop(n *stack.Node) {
 	for {
 		if err := refresh(n); err != nil {
-			fmt.Fprintf(os.Stderr, "Failed to refresh: %v\n", err)
+			log.Printf("Failed to refresh: %v\n", err)
 		}
-		fmt.Printf("Next check in %d seconds\n", n.RefreshInterval)
+		log.Printf("Next check in %d seconds", n.RefreshInterval)
 		time.Sleep(time.Second * time.Duration(n.RefreshInterval))
 	}
 }

@@ -2,13 +2,14 @@ package docker
 
 import (
 	"fmt"
+	"log"
 
 	"github.com/moby/moby/client"
 )
 
 // Print writes the prune report to standard output.
 func (pr PruneReport) Print() {
-	fmt.Printf("Prune Report: %+v\n", pr)
+	log.Printf("Prune Report: %+v", pr)
 }
 
 // Prune removes unused containers, images, volumes, and networks.
