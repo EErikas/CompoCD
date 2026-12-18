@@ -5,7 +5,7 @@ golangci-lint = "latest"
 
 [tasks.docs-setup]
 description = "Create a local virtual environment and install documentation and YAML lint dependencies"
-run = "python -m venv .venv && .venv/bin/python -m pip install -r tool-requiremetns.txt"
+run = "python -m venv .venv && .venv/bin/python -m pip install -r tool-requirements.txt"
 
 [tasks.docs-serve]
 description = "Serve the documentation locally with live reload"

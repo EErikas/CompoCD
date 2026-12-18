@@ -7,7 +7,7 @@ on:
       - main
     paths:
       - "docs/**"
-      - "tool-requiremetns.txt"
+      - "tool-requirements.txt"
       - "mkdocs.yml"
       - ".github/scripts/**"
       - ".github/workflows/pages.yml"
@@ -82,7 +82,7 @@ jobs:
           python-version: "3.13"
 
       - name: Install documentation dependencies
-        run: python -m pip install -r tool-requiremetns.txt
+        run: python -m pip install -r tool-requirements.txt
 
       - name: Build documentation site
         run: mkdocs build --strict
