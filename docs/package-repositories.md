@@ -86,3 +86,11 @@ sudo apk upgrade compocd
 ```
 
 The signing key only needs to be reinstalled if it is rotated. When running as root inside a Docker container, omit `sudo`.
+
+## Brew
+
+Install from custom repository using the following command:
+
+```sh
+brew install --cask EErikas/tap/compocd
+```
