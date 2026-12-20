@@ -3,8 +3,8 @@ module github.com/EErikas/CompoCD
 go 1.27.3
 
 require (
-	github.com/compose-spec/compose-go/v2 v2.17.0
-	github.com/docker/cli v29.10.1+incompatible
+	github.com/compose-spec/compose-go/v2 v2.18.0
+	github.com/docker/cli v29.10.2+incompatible
 	github.com/docker/compose/v5 v5.8.1
 	github.com/getsops/sops/v3 v3.13.3
 	github.com/go-git/go-git/v6 v6.0.0-beta.2
