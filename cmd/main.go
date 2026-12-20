@@ -3,7 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"time"
 
@@ -34,7 +34,8 @@ func main() {
 		dockerClient := docker.SetupDocker()
 		report, err := dockerClient.Prune()
 		if err != nil {
-			log.Fatalf("Failed to prune Docker resources: %v", err)
+			slog.Error("Failed to prune Docker resources", "pruning_error", err)
+			os.Exit(1)
 		}
 		report.Print()
 		return
@@ -42,50 +43,50 @@ func main() {
 
 	configFile := os.Getenv("COMPOCD_CONFIG")
 	if configFile == "" {
-		configFile = "config.yaml"
+		configFile = stack.DefaultConfigFileLocation
 	}
+	slog.Info("Config file set.", "config_in_use", configFile)
 
 	if n, err := stack.SetupNode(configFile); err == nil {
-		log.Println("Starting CompoCD")
+		slog.Info("Starting CompoCD")
 		switch {
 		case *fetchNow:
 			if err := refresh(&n); err != nil {
-				log.Fatalf("Failed: %v", err)
+				slog.Error("Failed to fetch repo", "fetch_error", err)
+				os.Exit(1)
 			}
 			return
 		case *offline:
-			log.Println("Starting current local configuration without fetching...")
+			slog.Info("Starting current local configuration without fetching...")
 			if err := n.StartStack(); err != nil {
-				log.Fatalf("Failed to start stack: %v", err)
+				slog.Error("Failed to start stack.", "stack_error", err)
 			}
 			return
 		case *destroy:
 			n.DestroyStack()
-			os.Exit(0)
 		case *run:
 			loop(&n)
-			os.Exit(0)
 		default:
-			log.Println("Please select one of the following options:")
+			fmt.Println("Please select one of the following options:")
 			flag.Usage()
 			os.Exit(2)
 		}
 	}
 }
 func refresh(n *stack.Node) error {
-	log.Printf("Fetching latest changes from %s", n.Repo)
+	slog.Info("Fetching latest changes from " + n.Repo)
 	if err := n.UpdateRepo(); err != nil {
 		return err
 	}
-	log.Println("Starting Stack...")
+	slog.Info("Starting Stack...")
 	return n.StartStack()
 }
 func loop(n *stack.Node) {
 	for {
 		if err := refresh(n); err != nil {
-			log.Printf("Failed to refresh: %v\n", err)
+			slog.Error("Failed to refresh: ", "update_error", err)
 		}
-		log.Printf("Next check in %d seconds", n.RefreshInterval)
+		slog.Info(fmt.Sprintf("Next check in %d seconds", n.RefreshInterval))
 		time.Sleep(time.Second * time.Duration(n.RefreshInterval))
 	}
 }

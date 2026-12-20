@@ -5,7 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"log"
+	"log/slog"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -22,16 +23,19 @@ import (
 func SetupDocker() Docker {
 	dockerCLI, err := command.NewDockerCli()
 	if err != nil {
-		log.Fatalf("Failed to create docker CLI: %v", err)
+		slog.Error("Failed to create docker CLI", "docker_create_error", err)
+		os.Exit(1)
 	}
 	err = dockerCLI.Initialize(&flags.ClientOptions{})
 	if err != nil {
-		log.Fatalf("Failed to initialize docker CLI: %v", err)
+		slog.Error("Failed to initialize docker CLI", "docker_init_error", err)
+		os.Exit(1)
 	}
 	// Create a new Compose service instance
 	service, err := compose.NewComposeService(dockerCLI)
 	if err != nil {
-		log.Fatalf("Failed to create compose service: %v", err)
+		slog.Error("Failed to create compose service", "compose_error", err)
+		os.Exit(1)
 	}
 
 	return Docker{
@@ -92,7 +96,7 @@ func (d *Docker) StartService(name string, files []string) (resultErr error) {
 		return fmt.Errorf("start services: %w", err)
 	}
 
-	log.Printf("Successfully started project: %s", project.Name)
+	slog.Info("Successfully started project: " + project.Name)
 	return nil
 }
 
@@ -105,12 +109,12 @@ func (d *Docker) RemoveService(name string) {
 		Images:        api.ImagePruneAll,
 	}
 
-	// Start the services defined in the Compose file
+	// Remove the services defined in the Compose file
 	if err := d.compose.Down(d.ctx, name, downOptions); err != nil {
-		log.Fatalf("Failed to start services: %v", err)
+		slog.Error("Failed to remove services", "service_remove_error", err)
 	}
 
-	log.Printf("Successfully removed project: %s", name)
+	slog.Info("Successfully removed project: " + name)
 }
 
 func (d *Docker) loadProject(name string, files []string, workingDir string) (*composetypes.Project, error) {

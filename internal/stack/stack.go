@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"log"
+	"log/slog"
 	"maps"
 	"os"
 	"path/filepath"
@@ -18,12 +18,12 @@ import (
 func SetupNode(path string) (Node, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		log.Fatal("Failed to find file")
+		slog.Error("Failed to find config file.", "missing-config", path)
 		return Node{}, err
 	}
 	node, err := parseNodeConfig(data)
 	if err != nil {
-		log.Fatal("Failed to parse config")
+		slog.Error("Failed to parse the config", "bad-config", path, "config-error", err)
 		return node, err
 	}
 	if node.SopsAgeKey != "" {
@@ -57,10 +57,10 @@ func (s *Node) StartStack() error {
 	}
 	incoming := slices.Collect(maps.Keys(s.stacks))
 	if exists {
-		log.Println("Reading existing lockfile")
+		slog.Info("Reading existing lockfile")
 		for _, i := range lockConfig.Stacks {
 			if !slices.Contains(incoming, i) {
-				log.Printf("Removing %s", i)
+				slog.Info("Removing " + i)
 				s.RemoveService(i)
 			}
 		}
@@ -82,7 +82,7 @@ func (s *Node) StartStack() error {
 		}
 		report.Print()
 	} else {
-		log.Println("Skipping Docker pruning (disabled in config)")
+		slog.Info("Skipping Docker pruning (disabled in config)")
 	}
 	return nil
 }
@@ -91,22 +91,22 @@ func (s *Node) StartStack() error {
 func (s *Node) DestroyStack() {
 	lockConfig, exists, err := s.GetLockFile()
 	if err != nil {
-		log.Fatalf("Failed to read lock file: %v", err)
+		slog.Error("Failed to read lock file: %v", err)
 	}
 	if !exists {
 		if err := s.getComposeFiles(); err != nil {
-			log.Fatalf("Failed to find Compose files: %v", err)
+			slog.Error("Failed to find Compose files.", "compose_error", err)
 		}
 		lockConfig.Stacks = slices.Collect(maps.Keys(s.stacks))
 	}
 	for _, name := range lockConfig.Stacks {
-		log.Printf("Removing %s...", name)
+		slog.Info("Removing " + name)
 		s.RemoveService(name)
 	}
 
 	s.stacks = make(map[string][]string)
 	if _, err := s.writeLockFile(); err != nil {
-		log.Fatalf("Failed to write lock file: %v", err)
+		slog.Error("Failed to write lock file.", "lockfile_error", err)
 	}
 }
 

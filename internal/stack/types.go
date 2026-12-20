@@ -8,6 +8,8 @@ import (
 // LockFileName is the name of the file that records managed stack projects.
 const LockFileName = "compocd.lock"
 
+const DefaultConfigFileLocation = "/etc/compocd/config.yaml"
+
 // Project contains the local CompoCD project settings.
 type Project struct {
 	Name            string `yaml:"name"`

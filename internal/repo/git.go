@@ -3,7 +3,7 @@ package repo
 import (
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"path"
 
 	"github.com/go-git/go-git/v6"
@@ -31,7 +31,7 @@ func (cfg *GitConfig) Init() error {
 		return err
 	}
 	if repoExists {
-		log.Print("Repo already exists, skipping cloning... ")
+		slog.Info("Repo already exists, skipping cloning... ")
 		return nil
 	}
 
