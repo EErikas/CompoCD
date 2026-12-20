@@ -167,6 +167,7 @@ jobs:
 
   test-package-repositories:
     name: Test published package installs
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
     needs:
       - resolve-release
       - deploy
