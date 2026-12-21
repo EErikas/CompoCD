@@ -2,7 +2,6 @@
 services:
   prometheus:
     image: prom/prometheus:latest
-    # Removed ports to show it's accessed via proxy (optional, but cleaner)
     networks:
       - proxy-net
     volumes:
@@ -19,7 +18,7 @@ services:
 
 networks:
   proxy-net:
-    external: true
+    driver: bridge
 
 volumes:
   prometheus_data:
