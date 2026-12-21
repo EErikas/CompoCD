@@ -1,0 +1,16 @@
+{
+  "title": "My Services",
+  "subtitle": "Managed by CompoCD",
+  "links": [
+    {
+      "name": "Prometheus",
+      "url": "/prometheus",
+      "icon": "fas fa-chart-line"
+    },
+    {
+      "name": "Grafana",
+      "url": "/grafana",
+      "icon": "fas fa-chart-bar"
+    }
+  ]
+}

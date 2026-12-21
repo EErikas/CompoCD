@@ -1,0 +1,30 @@
+---
+services:
+  caddy:
+    image: caddy:latest
+    ports:
+      - "80:80"
+      - "443:443"
+    networks:
+      - proxy-net
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+  homer:
+    image: b4bz/homer:latest
+    networks:
+      - proxy-net
+    volumes:
+      - ./homer-config:/www/assets
+    restart: unless-stopped
+
+networks:
+  proxy-net:
+    external: true
+
+volumes:
+  caddy_data:
+  caddy_config:

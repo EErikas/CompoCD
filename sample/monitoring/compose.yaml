@@ -1,0 +1,26 @@
+---
+services:
+  prometheus:
+    image: prom/prometheus:latest
+    # Removed ports to show it's accessed via proxy (optional, but cleaner)
+    networks:
+      - proxy-net
+    volumes:
+      - prometheus_data:/prometheus
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    networks:
+      - proxy-net
+    volumes:
+      - grafana_data:/var/lib/grafana
+    restart: unless-stopped
+
+networks:
+  proxy-net:
+    external: true
+
+volumes:
+  prometheus_data:
+  grafana_data:
