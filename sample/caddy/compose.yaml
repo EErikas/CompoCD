@@ -13,14 +13,6 @@ services:
       - caddy_config:/config
     restart: unless-stopped
 
-  homer:
-    image: b4bz/homer:latest
-    networks:
-      - proxy-net
-    volumes:
-      - ./homer-config:/www/assets
-    restart: unless-stopped
-
 networks:
   proxy-net:
     name: proxy-net

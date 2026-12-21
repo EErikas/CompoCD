@@ -1,0 +1,54 @@
+services:
+  broker:
+    image: docker.io/valkey/valkey:9-alpine
+    restart: unless-stopped
+    networks:
+      - paperless-internal
+    volumes:
+      - redisdata:/data
+  db:
+    image: docker.io/library/mariadb:12
+    restart: unless-stopped
+    networks:
+      - paperless-internal
+    volumes:
+      - dbdata:/var/lib/mysql
+    environment:
+      MARIADB_DATABASE: paperless
+    env_file:
+      - secrets.sops.env
+
+  paperless-webserver:
+    image: ghcr.io/paperless-ngx/paperless-ngx:latest
+    restart: unless-stopped
+    networks:
+      - paperless-internal
+      - proxy-net
+    depends_on:
+      - db
+      - broker
+    volumes:
+      - data:/usr/src/paperless/data
+      - media:/usr/src/paperless/media
+      - ./export:/usr/src/paperless/export
+      - ./consume:/usr/src/paperless/consume
+    env_file:
+      - paperless-settings.env
+      - secrets.sops.env
+    environment:
+      PAPERLESS_REDIS: redis://broker:6379
+      PAPERLESS_DBENGINE: mariadb
+      PAPERLESS_DBHOST: db
+      PAPERLESS_DBPORT: 3306
+
+volumes:
+  data:
+  media:
+  dbdata:
+  redisdata:
+
+networks:
+  paperless-internal:
+    internal: true
+  proxy-net:
+    external: true

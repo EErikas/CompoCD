@@ -1,0 +1,9 @@
+pihole.localhost {
+    reverse_proxy pihole:80
+}
+paperless.localhost {
+    reverse_proxy paperless-webserver:8000
+}
+localhost {
+    respond "Hello World!"
+}

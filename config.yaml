@@ -1,0 +1,12 @@
+---
+project:
+  name: test
+  # DO NOT SHARE your real private key
+  sops_age_key: AGE-SECRET-KEY-PQ-1XHYQ9XG73VXP8MPQP9M8D7TVQ2975JVPK5Q94MHTPSYL4JF2MWPSPAXXWQ
+  dir: test-config/
+  refreshInterval: 10
+  prune: false
+git:
+  repo: https://github.com/EErikas/CompoCD.git
+  branch: main
+  repoPath: "sample/"
