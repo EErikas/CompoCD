@@ -7,7 +7,14 @@
       "request": "launch",
       "mode": "debug",
       "program": "${workspaceFolder}/cmd",
-      "cwd": "${workspaceFolder}"
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "COMPOCD_CONFIG": "config.yaml",
+        "LOCKFILE_DIR": "${workspaceFolder}"
+      },
+      "args": [
+        "--fetch"
+      ]
     }
   ]
 }
