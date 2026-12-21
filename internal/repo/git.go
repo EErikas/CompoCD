@@ -83,6 +83,13 @@ func (cfg *GitConfig) Fetch() error {
 	}); err != nil {
 		return fmt.Errorf("reset worktree to fetched branch %q: %w", cfg.Branch, err)
 	}
+
+	if err := worktree.Clean(&git.CleanOptions{
+		Dir: true,
+	}); err != nil {
+		return fmt.Errorf("clean untracked files: %w", err)
+	}
+
 	return nil
 }
 
