@@ -91,7 +91,7 @@ func (s *Node) StartStack() error {
 func (s *Node) DestroyStack() {
 	lockConfig, exists, err := s.GetLockFile()
 	if err != nil {
-		slog.Error("Failed to read lock file: %v", err)
+		slog.Error("Failed to read lock file: %v", "lockfile_read_error", err)
 	}
 	if !exists {
 		if err := s.getComposeFiles(); err != nil {
