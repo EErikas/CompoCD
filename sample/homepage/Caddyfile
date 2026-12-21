@@ -1,6 +1,6 @@
 :80 {
     # Homer Dashboard
-    handle_path /homer* {
+    handle_path /{
         reverse_proxy homer:8080
     }
 
