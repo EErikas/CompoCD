@@ -31,7 +31,8 @@ func SetupNode(path string) (Node, error) {
 			return node, fmt.Errorf("set SOPS_AGE_KEY: %w", err)
 		}
 	}
-	node.LockFile = filepath.Join(node.Dir, LockFileName)
+
+	node.LockFile = filepath.Join(getLockfileDir(), LockFileName)
 	node.stacks = make(map[string][]string)
 	node.Docker = docker.SetupDocker()
 	node.DiskPath = node.Dir
@@ -164,4 +165,13 @@ func (s *Node) writeLockFile() (LockConfig, error) {
 		return lockConfig, writeErr
 	}
 	return lockConfig, marshallErr
+}
+
+func getLockfileDir() string {
+	lockFileDir := os.Getenv("LOCKFILE_DIR")
+	if lockFileDir == "" {
+		return DefaultLockFileDir
+	}
+	return lockFileDir
+
 }
