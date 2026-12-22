@@ -15,7 +15,7 @@ const macPlistTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0">
 <dict>
     <key>Label</key>
-    <string>com.erikas.compocd</string>
+    <string>com.eerikas.compocd</string>
     <key>EnvironmentVariables</key>
     <dict>
 	    {{- range $key, $value := .EnvVars }}
@@ -58,7 +58,7 @@ func installService(configFile string) error {
 	}
 
 	agentDir := filepath.Join(home, "Library", "LaunchAgents")
-	plistPath := filepath.Join(agentDir, "com.erikas.compocd.plist")
+	plistPath := filepath.Join(agentDir, "com.eerikas.compocd.plist")
 	logDir := filepath.Join(home, "Library", "Logs", "compocd")
 
 	// Create directories
