@@ -1,14 +1,18 @@
 package stack
 
 import (
+	"os"
+	"path/filepath"
+
 	"github.com/EErikas/CompoCD/internal/docker"
 	"github.com/EErikas/CompoCD/internal/repo"
 )
 
 // LockFileName is the name of the file that records managed stack projects.
 const LockFileName = "compocd.lock"
-const DefaultLockFileDir = "/etc/compocd/"
-const DefaultConfigFileLocation = DefaultLockFileDir + "config.yaml"
+
+var DefaultLockFileDir = filepath.Join(os.Getenv("HOMEBREW_PREFIX"), "etc", "compocd")
+var DefaultConfigFileLocation = filepath.Join(DefaultLockFileDir, "config.yaml")
 
 // Project contains the local CompoCD project settings.
 type Project struct {

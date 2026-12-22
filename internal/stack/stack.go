@@ -52,6 +52,11 @@ func (s *Node) StartStack() error {
 	if err := s.getComposeFiles(); err != nil {
 		return fmt.Errorf("find Compose files: %w", err)
 	}
+
+	if err := os.MkdirAll(DefaultLockFileDir, 0755); err != nil {
+		return fmt.Errorf("create lock file dir: %w", err)
+	}
+
 	lockConfig, exists, err := s.GetLockFile()
 	if err != nil {
 		return fmt.Errorf("read lock file: %w", err)

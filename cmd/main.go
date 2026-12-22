@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"runtime"
 	"time"
 
 	"github.com/EErikas/CompoCD/internal/docker"
@@ -23,7 +24,26 @@ func main() {
 	run := flag.Bool("run", false, "run the main loop")
 	destroy := flag.Bool("destroy", false, "stop and remove existing stacks")
 
+	var installLaunchdService bool
+	if runtime.GOOS == "darwin" {
+		flag.BoolVar(&installLaunchdService, "install-service", false, "setup the launchd background service")
+	}
+
 	flag.Parse()
+
+	configFile := os.Getenv("COMPOCD_CONFIG")
+	if configFile == "" {
+		configFile = stack.DefaultConfigFileLocation
+	}
+	slog.Info("Config file set.", "config_in_use", configFile)
+
+	if runtime.GOOS == "darwin" && installLaunchdService {
+		if err := installService(configFile); err != nil {
+			slog.Error("Failed to set launchd service!")
+		}
+		slog.Info("launchd service set up successfully!")
+		return
+	}
 
 	if *showVersion {
 		fmt.Printf("CompoCD %s\n", version)
@@ -40,12 +60,6 @@ func main() {
 		report.Print()
 		return
 	}
-
-	configFile := os.Getenv("COMPOCD_CONFIG")
-	if configFile == "" {
-		configFile = stack.DefaultConfigFileLocation
-	}
-	slog.Info("Config file set.", "config_in_use", configFile)
 
 	if n, err := stack.SetupNode(configFile); err == nil {
 		slog.Info("Starting CompoCD")
