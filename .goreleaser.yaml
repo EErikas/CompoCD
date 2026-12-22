@@ -1,3 +1,4 @@
+---
 version: 2
 project_name: compocd
 
@@ -21,10 +22,10 @@ builds:
     ldflags: ["-s -w -X main.version={{.Version}}"]
 
 nfpms:
-  - id: linux-packages
+  - id: systemd-packages
     package_name: compocd
     ids: [linux]
-    formats: [deb, rpm, apk]
+    formats: [deb, rpm]
     file_name_template: "compocd-linux-{{ .Arch }}"
     vendor: EErikas
     homepage: https://eerikas.github.io/CompoCD/
@@ -32,6 +33,27 @@ nfpms:
     description: Keep Docker Compose applications in sync with a Git repository.
     license: Apache-2.0
     bindir: /usr/bin
+    contents:
+      - src: service_templates/compocd.service
+        dst: /usr/lib/systemd/system/compocd.service
+        file_info:
+          mode: 0644
+  - id: openrc-package
+    package_name: compocd
+    ids: [linux]
+    formats: [apk]
+    file_name_template: "compocd-linux-{{ .Arch }}"
+    vendor: EErikas
+    homepage: https://github.com/EErikas/CompoCD
+    maintainer: CompoCD Maintainers
+    description: Keep Docker Compose applications in sync with a Git repository.
+    license: Apache-2.0
+    bindir: /usr/bin
+    contents:
+      - src: service_templates/compocd.openrc
+        dst: /etc/init.d/compocd
+        file_info:
+          mode: 0755
 
 archives:
   # Direct download binaries
@@ -62,3 +84,10 @@ homebrew_casks:
           on_macos do
             run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/compocd"]
           end
+    zap:
+      launchctl:
+        - "io.github.eerikas.compocd"
+      trash:
+        - "~/Library/LaunchAgents/io.github.eerikas.compocd.plist"
+        - "/opt/homebrew/etc/compocd"
+        - "/usr/local/etc/compocd"
