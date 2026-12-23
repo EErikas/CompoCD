@@ -54,7 +54,7 @@ nfpms:
         key_file: "{{ .Env.APK_KEY_PATH }}"
         key_name: compocd
       scripts:
-        postupgrade: packaging/scripts/openrc/postupgrade.sh
+        postupgrade: packaging/openrc/postupgrade.sh
 
     overrides:
       deb: &systemd
@@ -64,9 +64,9 @@ nfpms:
             file_info:
               mode: 0644
         scripts:
-          postinstall: packaging/scripts/systemd/postinstall.sh
-          preremove: packaging/scripts/systemd/preremove.sh
-          postremove: packaging/scripts/systemd/postremove.sh
+          postinstall: packaging/systemd/postinstall.sh
+          preremove: packaging/systemd/preremove.sh
+          postremove: packaging/systemd/postremove.sh
       rpm: *systemd
 
       apk:
@@ -76,8 +76,8 @@ nfpms:
             file_info:
               mode: 0755
         scripts:
-          postinstall: packaging/scripts/openrc/postinstall.sh
-          preremove: packaging/scripts/openrc/preremove.sh
+          postinstall: packaging/openrc/postinstall.sh
+          preremove: packaging/openrc/preremove.sh
 
 
 archives:
