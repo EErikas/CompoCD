@@ -9,6 +9,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   release:
     name: Build and publish release
@@ -25,11 +29,36 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      - name: Prepare package signing keys
+        shell: bash
+        env:
+          APT_RPM_SIGNING_PRIVATE_KEY: ${{ secrets.APT_RPM_SIGNING_PRIVATE_KEY }}
+          APK_SIGNING_PRIVATE_KEY: ${{ secrets.APK_SIGNING_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+
+          : "${APT_RPM_SIGNING_PRIVATE_KEY:?Missing GPG key}"
+          : "${APK_SIGNING_PRIVATE_KEY:?Missing APK key}"
+
+          printf '%s\n' "$APT_RPM_SIGNING_PRIVATE_KEY" > "$RUNNER_TEMP/gpg.asc"
+          printf '%s\n' "$APK_SIGNING_PRIVATE_KEY" > "$RUNNER_TEMP/apk.rsa"
+
+          chmod 600 "$RUNNER_TEMP/gpg.asc" "$RUNNER_TEMP/apk.rsa"
+
+          echo "GPG_KEY_PATH=$RUNNER_TEMP/gpg.asc" >> "$GITHUB_ENV"
+          echo "APK_KEY_PATH=$RUNNER_TEMP/apk.rsa" >> "$GITHUB_ENV"
+
       - name: Build and upload release assets
         uses: goreleaser/goreleaser-action@v7
         with:
-          version: "~> v2"
+          version: "2.20.6"
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          NFPM_DEB_PASSPHRASE: ${{ secrets.APT_RPM_SIGNING_PASSPHRASE }}
+          NFPM_RPM_PASSPHRASE: ${{ secrets.APT_RPM_SIGNING_PASSPHRASE }}
+
+      - name: Clean up signing keys
+        if: always()
+        run: rm -f "$RUNNER_TEMP/gpg.asc" "$RUNNER_TEMP/apk.rsa"
