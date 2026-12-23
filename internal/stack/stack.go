@@ -75,8 +75,20 @@ func (s *Node) StartStack() error {
 		return fmt.Errorf("write lock file: %w", err)
 	}
 
-	for stack, files := range s.stacks {
-		if err := s.StartService(stack, files); err != nil {
+	// Apply default stack first
+	if files, ok := s.stacks[DefaultConfigStackName]; ok {
+		slog.Info("Applying default config...")
+		if err := s.StartService(DefaultConfigStackName, files); err != nil {
+			return err
+		}
+	}
+
+	for stackName, files := range s.stacks {
+		if stackName == DefaultConfigStackName {
+			continue
+		}
+		slog.Info("Applying stack: " + stackName)
+		if err := s.StartService(stackName, files); err != nil {
 			return err
 		}
 	}
@@ -143,17 +155,23 @@ func parseNodeConfig(data []byte) (Node, error) {
 
 func (s *Node) getComposeFiles() error {
 	s.stacks = make(map[string][]string)
-	composeFileDir := filepath.Join(
+	rootComposeFileDir := filepath.Join(
 		s.Dir,
 		s.RepoPath,
 	)
-	return filepath.WalkDir(composeFileDir,
+	return filepath.WalkDir(rootComposeFileDir,
 		func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return err
 			}
 			if !d.IsDir() && d.Name() == "compose.yaml" {
-				key := filepath.Base(filepath.Dir(path))
+				fullPath := filepath.Dir(path)
+				var key string
+				if fullPath == rootComposeFileDir {
+					key = DefaultConfigStackName
+				} else {
+					key = filepath.Base(filepath.Dir(path))
+				}
 				s.stacks[key] = append(s.stacks[key], path)
 			}
 			return nil

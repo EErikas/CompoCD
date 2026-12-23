@@ -9,8 +9,9 @@ import (
 
 // LockFileName is the name of the file that records managed stack projects.
 const LockFileName = "compocd.lock"
+const DefaultConfigStackName = "compocd-shared"
 
-var DefaultLockFileDir = os.Getenv("HOMEBREW_PREFIX") + "/etc/compocd"
+var DefaultLockFileDir = os.Getenv("HOMEBREW_PREFIX") + "/etc/compocd/"
 var DefaultConfigFileLocation = DefaultLockFileDir + "config.yaml"
 
 // Project contains the local CompoCD project settings.

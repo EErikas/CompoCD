@@ -122,6 +122,7 @@ func (d *Docker) loadProject(name string, files []string, workingDir string) (*c
 		ConfigPaths: files,
 		ProjectName: name,
 		WorkingDir:  workingDir,
+		All:         true, //Apply all resources, not only those that are used by services defined in the file
 	})
 }
 
