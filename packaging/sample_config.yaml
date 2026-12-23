@@ -1,0 +1,13 @@
+---
+project:
+  name: homelab
+  dir: /var/lib/compocd
+  refreshInterval: 300
+  prune: true
+
+git:
+  repo: https://github.com/example/homelab.git
+  branch: main
+  repoPath: stacks
+  authType: https | ssh
+  authSecret: YOUR_ACCESS_TOKEN | PATH TO YOUR SSH KEY

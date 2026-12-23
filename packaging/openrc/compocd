@@ -1,0 +1,16 @@
+#!/sbin/openrc-run
+
+name="CompoCD Docker Compose reconciliation"
+command="/usr/bin/compocd"
+command_args="--run"
+export COMPOCD_CONFIG="/etc/compocd/config.yaml"
+command_background="yes"
+directory="/var/lib/compocd"
+pidfile="/run/${RC_SVCNAME}.pid"
+
+output_log="/var/log/compocd.log"
+error_log="/var/log/compocd.err"
+
+depend() {
+    need docker
+}

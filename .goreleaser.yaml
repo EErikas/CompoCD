@@ -22,10 +22,10 @@ builds:
     ldflags: ["-s -w -X main.version={{.Version}}"]
 
 nfpms:
-  - id: systemd-packages
+  - id: linux-packages
     package_name: compocd
     ids: [linux]
-    formats: [deb, rpm]
+    formats: [deb, rpm, apk]
     file_name_template: "compocd-linux-{{ .Arch }}"
     vendor: EErikas
     homepage: https://eerikas.github.io/CompoCD/
@@ -34,26 +34,51 @@ nfpms:
     license: Apache-2.0
     bindir: /usr/bin
     contents:
-      - src: service_templates/compocd.service
-        dst: /usr/lib/systemd/system/compocd.service
+      - src: packaging/sample_config.yaml
+        dst: /etc/compocd/config.yaml
+        type: config|noreplace
         file_info:
-          mode: 0644
-  - id: openrc-package
-    package_name: compocd
-    ids: [linux]
-    formats: [apk]
-    file_name_template: "compocd-linux-{{ .Arch }}"
-    vendor: EErikas
-    homepage: https://github.com/EErikas/CompoCD
-    maintainer: CompoCD Maintainers
-    description: Keep Docker Compose applications in sync with a Git repository.
-    license: Apache-2.0
-    bindir: /usr/bin
-    contents:
-      - src: service_templates/compocd.openrc
-        dst: /etc/init.d/compocd
-        file_info:
-          mode: 0755
+          mode: 0600
+
+    # Signs .deb and .rpm packages using your GPG/PGP key
+    deb:
+      signature:
+        key_file: "{{ .Env.GPG_KEY_PATH }}"
+    rpm:
+      signature:
+        key_file: "{{ .Env.GPG_KEY_PATH }}"
+
+    # Signs .apk packages using your RSA PEM key
+    apk:
+      signature:
+        key_file: "{{ .Env.APK_KEY_PATH }}"
+        key_name: compocd
+      scripts:
+        postupgrade: packaging/scripts/openrc/postupgrade.sh
+
+    overrides:
+      deb: &systemd
+        contents:
+          - src: packaging/systemd/compocd.service
+            dst: /usr/lib/systemd/system/compocd.service
+            file_info:
+              mode: 0644
+        scripts:
+          postinstall: packaging/scripts/systemd/postinstall.sh
+          preremove: packaging/scripts/systemd/preremove.sh
+          postremove: packaging/scripts/systemd/postremove.sh
+      rpm: *systemd
+
+      apk:
+        contents:
+          - src: packaging/openrc/compocd
+            dst: /etc/init.d/compocd
+            file_info:
+              mode: 0755
+        scripts:
+          postinstall: packaging/scripts/openrc/postinstall.sh
+          preremove: packaging/scripts/openrc/preremove.sh
+
 
 archives:
   # Direct download binaries

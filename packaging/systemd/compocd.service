@@ -1,0 +1,17 @@
+[Unit]
+Description=CompoCD GitOps stack reconciler
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/compocd --run
+Environment=COMPOCD_CONFIG=/etc/compocd/config.yaml
+WorkingDirectory=/var/lib/compocd
+Restart=on-failure
+RestartSec=10s
+StandardOutput=append:/var/log/compocd.log
+StandardError=append:/var/log/compocd.err
+
+[Install]
+WantedBy=multi-user.target
