@@ -27,3 +27,5 @@ repo_setup_gpg_signer
 repo_gpg_sign --detach-sign --armor \
   --output "$rpm_repo_dir/repodata/repomd.xml.asc" \
   "$rpm_repo_dir/repodata/repomd.xml"
+
+repo_gpg_sign --export --armor > "$rpm_repo_dir/repodata/repomd.xml.key"
