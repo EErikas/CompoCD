@@ -96,9 +96,9 @@ func (cfg *GitConfig) Fetch() error {
 func (cfg *GitConfig) configureAuth() error {
 	cfg.auth = nil
 	switch cfg.AuthType {
-	case authNone:
+	case AuthNone:
 		return nil
-	case authHTTPS:
+	case AuthHTTPS:
 		if cfg.AuthSecret == "" {
 			return fmt.Errorf("HTTPS authentication requires an access token")
 		}
@@ -107,7 +107,7 @@ func (cfg *GitConfig) configureAuth() error {
 			Password: cfg.AuthSecret,
 		})
 		return nil
-	case authSSH:
+	case AuthSSH:
 		if cfg.AuthSecret == "" {
 			return fmt.Errorf("SSH authentication requires a private key file path")
 		}

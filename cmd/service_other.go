@@ -2,8 +2,12 @@
 
 package main
 
-import "fmt"
+import (
+	"fmt"
 
-func installService(_ string) error {
-	return fmt.Errorf("Not supported on non macOS builds")
+	"github.com/spf13/cobra"
+)
+
+func installService(cmd *cobra.Command, args []string) {
+	fmt.Println("Not supported on non macOS builds")
 }

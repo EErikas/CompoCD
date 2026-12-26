@@ -9,11 +9,12 @@
       "program": "${workspaceFolder}/cmd",
       "cwd": "${workspaceFolder}",
       "env": {
-        "COMPOCD_CONFIG": "config.yaml",
         "LOCKFILE_DIR": "${workspaceFolder}"
       },
       "args": [
-        "--fetch"
+        "-c",
+        "config.yaml",
+        "fetch"
       ]
     }
   ]

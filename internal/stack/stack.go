@@ -146,7 +146,7 @@ func (s *Node) GetLockFile() (LockConfig, bool, error) {
 }
 
 func parseNodeConfig(data []byte) (Node, error) {
-	node := Node{Project: Project{PruneEnabled: true}}
+	node := Node{}
 	if err := yaml.Unmarshal(data, &node); err != nil {
 		return Node{}, err
 	}

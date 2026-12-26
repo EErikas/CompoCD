@@ -1,106 +1,80 @@
 package main
 
 import (
-	"flag"
 	"fmt"
 	"log/slog"
 	"os"
 	"runtime"
-	"time"
 
-	"github.com/EErikas/CompoCD/internal/docker"
+	"github.com/EErikas/CompoCD/internal/repo"
 	"github.com/EErikas/CompoCD/internal/stack"
+	"github.com/spf13/cobra"
 )
 
-var version = "dev"
+func init() {
+	rootCmd.PersistentFlags().StringVarP(&configFile, "config", "c", stack.DefaultConfigFileLocation,
+		"Set custom path for config file")
+
+	createConfigCmd.Flags().StringVar(&config.Name, "name", "CompoCD",
+		"Name of the newly created project")
+
+	createConfigCmd.Flags().StringVar(&config.SopsAgeKey, "sops-age-key", "",
+		"Add private SOPS AGE key to decrypt your secrets")
+
+	createConfigCmd.Flags().StringVar(&config.Dir, "remote-dir", stack.DefaultRemoteRepoLocation,
+		"Location to where your repository will be cloned")
+
+	createConfigCmd.Flags().IntVar(&config.RefreshInterval, "refresh-interval", 300,
+		"Refresh interval in seconds")
+
+	createConfigCmd.Flags().BoolVar(&config.PruneEnabled, "prune", false,
+		"Enable pruning ")
+
+	createConfigCmd.Flags().StringVar(&config.Repo, "repo-url", "",
+		"URL of your repo")
+	_ = createConfigCmd.MarkFlagRequired("repo-url")
+
+	createConfigCmd.Flags().StringVar(&config.Branch, "branch", "main",
+		"Branch of the repo you are targetting")
+
+	createConfigCmd.Flags().StringVar(&config.RepoPath, "repo-path", "",
+		"Path on the repo you want to sync")
+	_ = createConfigCmd.MarkFlagRequired("repo-path")
+
+	createConfigCmd.Flags().StringVar(&config.AuthSecret, "auth-secret", "", fmt.Sprintf(
+		"Set auth secret, if your type is %s, it should be your personal token, if %s, then a path to your SSH key",
+		repo.AuthHTTPS, repo.AuthSSH))
+
+	createConfigCmd.Flags().Var(&config.AuthType, "auth-type",
+		fmt.Sprintf("Set auth type, which can be %s/%s or empty", repo.AuthHTTPS, repo.AuthSSH))
+
+	_ = createConfigCmd.RegisterFlagCompletionFunc("auth-type",
+		func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+			return []string{
+				string(repo.AuthSSH) + "\tUse SSH authentication",
+				string(repo.AuthHTTPS) + "\tUse HTTPS authentication",
+			}, cobra.ShellCompDirectiveNoFileComp
+		})
+
+	createConfigCmd.MarkFlagsRequiredTogether("auth-type", "auth-secret")
+
+	rootCmd.AddCommand(versionCmd, fetchCmd, offlineCmd, pruneCmd, destroyCmd, runCmd, createConfigCmd)
+
+	if runtime.GOOS == "darwin" {
+
+		launchdCmd := &cobra.Command{
+			Use:   "install-service",
+			Short: "Install launchd service",
+			Run:   installService,
+		}
+
+		rootCmd.AddCommand(launchdCmd)
+	}
+}
 
 func main() {
-	flag.CommandLine = flag.NewFlagSet(os.Args[0], flag.ExitOnError)
-
-	showVersion := flag.Bool("version", false, "print the current version")
-	fetchNow := flag.Bool("fetch", false, "fetch the latest version of target repo now")
-	pruneNow := flag.Bool("prune", false, "prune unused Docker resources now")
-	offline := flag.Bool("offline", false, "run the current local configuration without fetching")
-	run := flag.Bool("run", false, "run the main loop")
-	destroy := flag.Bool("destroy", false, "stop and remove existing stacks")
-
-	var installLaunchdService bool
-	if runtime.GOOS == "darwin" {
-		flag.BoolVar(&installLaunchdService, "install-service", false, "setup the launchd background service")
-	}
-
-	flag.Parse()
-
-	configFile := os.Getenv("COMPOCD_CONFIG")
-	if configFile == "" {
-		configFile = stack.DefaultConfigFileLocation
-	}
-	slog.Info("Config file set.", "config_in_use", configFile)
-
-	if runtime.GOOS == "darwin" && installLaunchdService {
-		if err := installService(configFile); err != nil {
-			slog.Error("Failed to set launchd service!")
-		}
-		slog.Info("launchd service set up successfully!")
-		return
-	}
-
-	if *showVersion {
-		fmt.Printf("CompoCD %s\n", version)
-		return
-	}
-
-	if *pruneNow {
-		dockerClient := docker.SetupDocker()
-		report, err := dockerClient.Prune()
-		if err != nil {
-			slog.Error("Failed to prune Docker resources", "pruning_error", err)
-			os.Exit(1)
-		}
-		report.Print()
-		return
-	}
-
-	if n, err := stack.SetupNode(configFile); err == nil {
-		slog.Info("Starting CompoCD")
-		switch {
-		case *fetchNow:
-			if err := refresh(&n); err != nil {
-				slog.Error("Failed to fetch repo", "fetch_error", err)
-				os.Exit(1)
-			}
-			return
-		case *offline:
-			slog.Info("Starting current local configuration without fetching...")
-			if err := n.StartStack(); err != nil {
-				slog.Error("Failed to start stack.", "stack_error", err)
-			}
-			return
-		case *destroy:
-			n.DestroyStack()
-		case *run:
-			loop(&n)
-		default:
-			fmt.Println("Please select one of the following options:")
-			flag.Usage()
-			os.Exit(2)
-		}
-	}
-}
-func refresh(n *stack.Node) error {
-	slog.Info("Fetching latest changes from " + n.Repo)
-	if err := n.UpdateRepo(); err != nil {
-		return err
-	}
-	slog.Info("Starting Stack...")
-	return n.StartStack()
-}
-func loop(n *stack.Node) {
-	for {
-		if err := refresh(n); err != nil {
-			slog.Error("Failed to refresh: ", "update_error", err)
-		}
-		slog.Info(fmt.Sprintf("Next check in %d seconds", n.RefreshInterval))
-		time.Sleep(time.Second * time.Duration(n.RefreshInterval))
+	if err := rootCmd.Execute(); err != nil {
+		slog.Error("Launch failed", "launch_error", err)
+		os.Exit(1)
 	}
 }

@@ -8,6 +8,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"text/template"
+
+	"github.com/spf13/cobra"
 )
 
 const macPlistTemplate = `<?xml version="1.0" encoding="UTF-8"?>
@@ -26,7 +28,7 @@ const macPlistTemplate = `<?xml version="1.0" encoding="UTF-8"?>
     <key>ProgramArguments</key>
     <array>
         <string>{{ .ExePath }}</string>
-        <string>--run</string>
+        <string>run</string>
     </array>
     <key>RunAtLoad</key>
     <true/>
@@ -46,15 +48,17 @@ type PlistConfig struct {
 	EnvVars map[string]string
 }
 
-func installService(configFile string) error {
+func installService(cmd *cobra.Command, args []string) {
 	exePath, err := os.Executable()
 	if err != nil {
-		return err
+		fmt.Printf("Failed to locate executable: %e\n", err)
+		return
 	}
 
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return err
+		fmt.Printf("Failed to locate a home driectory: %e\n", err)
+		return
 	}
 
 	agentDir := filepath.Join(home, "Library", "LaunchAgents")
@@ -63,22 +67,26 @@ func installService(configFile string) error {
 
 	// Create directories
 	if err := os.MkdirAll(agentDir, 0755); err != nil {
-		return err
+		fmt.Printf("Failed to create a driectory: %e\n", err)
+		return
 	}
 	if err := os.MkdirAll(logDir, 0755); err != nil {
-		return err
+		fmt.Printf("Failed to create a driectory: %e\n", err)
+		return
 	}
 
 	// Prepare template
 	tmpl, err := template.New("plist").Parse(macPlistTemplate)
 	if err != nil {
-		return err
+		fmt.Printf("Failed to prepare service template: %e\n", err)
+		return
 	}
 
 	// Create plist file
 	f, err := os.Create(plistPath)
 	if err != nil {
-		return err
+		fmt.Printf("Failed to create service service file: %e\n", err)
+		return
 	}
 	defer f.Close()
 
@@ -86,23 +94,21 @@ func installService(configFile string) error {
 		ExePath: exePath,
 		LogDir:  logDir,
 		EnvVars: map[string]string{
-			"COMPOCD_CONFIG":  configFile,
 			"HOMEBREW_PREFIX": os.Getenv("HOMEBREW_PREFIX"),
 		},
 	}
 
 	if err := tmpl.Execute(f, config); err != nil {
-		return err
+		fmt.Printf("Failed to create service template: %e\n", err)
+		return
 	}
 
 	// Unload service if exist
 	exec.Command("launchctl", "unload", plistPath).Run()
 
 	// Load the service into launchd
-	cmd := exec.Command("launchctl", "load", plistPath)
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("failed to load service via launchctl: %w", err)
+	launchctlCmd := exec.Command("launchctl", "load", plistPath)
+	if err := launchctlCmd.Run(); err != nil {
+		fmt.Printf("Failed to load service via launchctl: %e\n", err)
 	}
-
-	return nil
 }
