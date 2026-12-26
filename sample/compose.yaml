@@ -1,0 +1,4 @@
+---
+networks:
+  proxy-net:
+    name: proxy-net
