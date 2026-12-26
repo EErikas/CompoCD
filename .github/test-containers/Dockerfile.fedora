@@ -1,15 +1,15 @@
 FROM fedora:45
 
-RUN printf '%s\n' \
-    '[compocd]' \
-    'name=CompoCD' \
-    'baseurl=https://eerikas.github.io/CompoCD/rpm/' \
-    'enabled=1' \
-    'gpgcheck=0' \
-    'repo_gpgcheck=1' \
-    'gpgkey=https://eerikas.github.io/CompoCD/keys/compocd-archive-key.asc' \
-    > /etc/yum.repos.d/compocd.repo
+RUN tee /etc/yum.repos.d/compocd.repo >/dev/null <<'EOF'
+[compocd]
+name=CompoCD
+baseurl=https://eerikas.github.io/CompoCD/rpm/
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://eerikas.github.io/CompoCD/keys/compocd-archive-key.asc
+EOF
 
 RUN dnf -y install compocd
 
-CMD ["compocd", "--version"]
+CMD ["compocd", "version"]

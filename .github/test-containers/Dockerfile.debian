@@ -7,12 +7,11 @@ RUN apt-get install -y --no-install-recommends ca-certificates curl gnupg
 RUN curl -fsSL https://eerikas.github.io/CompoCD/keys/compocd-archive-key.asc \
     | gpg --dearmor --yes -o /usr/share/keyrings/compocd-archive-keyring.gpg
 
-RUN printf 'deb [arch=%s signed-by=/usr/share/keyrings/compocd-archive-keyring.gpg] https://github.com/EErikas/CompoCD/releases/latest/download ./\n' \
-    "$(dpkg --print-architecture)" \
-    > /etc/apt/sources.list.d/compocd.list
+RUN echo "deb [arch=amd64,arm64 signed-by=/usr/share/keyrings/compocd-archive-keyring.gpg] https://github.com/EErikas/CompoCD/releases/latest/download ./" \
+  > /etc/apt/sources.list.d/compocd.list
 
 RUN apt-get update
 
 RUN apt-get install -y --no-install-recommends compocd
 
-CMD ["compocd", "--version"]
+CMD ["compocd", "version"]
