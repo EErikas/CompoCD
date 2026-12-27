@@ -4,7 +4,7 @@ CompoCD can decrypt stack files with SOPS and an age key. Keep the private key o
 
 ```sh
 export SOPS_AGE_KEY="AGE-SECRET-KEY-..."
-./compocd -fetch
+compocd fetch
 ```
 
 CompoCD sets `SOPS_AGE_KEY` from `project.sops_age_key` when that field is configured.

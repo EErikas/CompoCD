@@ -2,57 +2,124 @@
 
 Docker Engine or Docker Desktop must be running, and the account running CompoCD must be able to access it.
 
-## Linux packages
+## Linux
 
-Download a `.deb` package for Debian or Ubuntu, an `.rpm` package for RPM-based distributions, or an `.apk` package for Alpine Linux from the [download page](index.md). Packages install the executable at `/usr/bin/compocd`.
-To check which executable your shell resolves, run `which compocd`.
+For Linux users, we recommend using your distribution's package manager to install CompoCD.
 
-The Debian and RPM packages include a systemd unit, and the Alpine package includes an OpenRC service. These package-managed services run `/usr/bin/compocd` with `/etc/compocd/config.yaml`; the Alpine service is installed at `/etc/init.d/compocd`. After creating the configuration, enable and start the packaged service:
+### Debian and Ubuntu (APT)
+
+Add the repository signing key and source:
 
 ```sh
-# Debian or RPM-based distribution
-sudo systemctl enable --now compocd
+curl -fsSL https://eerikas.github.io/CompoCD/keys/compocd-archive-key.asc \
+  | gpg --dearmor --yes -o /usr/share/keyrings/compocd-archive-keyring.gpg
 
-# Alpine Linux
+echo "deb [arch=amd64,arm64 signed-by=/usr/share/keyrings/compocd-archive-keyring.gpg] https://github.com/EErikas/CompoCD/releases/latest/download ./" \
+  > /etc/apt/sources.list.d/compocd.list
+
+apt update
+apt install compocd
+```
+
+The package includes a systemd unit that runs `/usr/bin/compocd` with `/etc/compocd/config.yaml`. Enable and start the service:
+
+```sh
+sudo systemctl enable --now compocd
+```
+
+### Fedora, Rocky Linux, AlmaLinux (DNF)
+
+```sh
+tee /etc/yum.repos.d/compocd.repo >/dev/null <<'EOF'
+[compocd]
+name=CompoCD
+baseurl=https://eerikas.github.io/CompoCD/rpm/
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://eerikas.github.io/CompoCD/keys/compocd-archive-key.asc
+EOF
+
+dnf install compocd
+```
+
+The package includes a systemd unit. Enable and start the service:
+
+```sh
+sudo systemctl enable --now compocd
+```
+
+### Alpine Linux (APK)
+
+```sh
+install -d -m 0755 /etc/apk/keys
+curl -fsSL https://eerikas.github.io/CompoCD/keys/compocd.rsa.pub -o /etc/apk/keys/compocd.rsa.pub
+echo "v3 https://eerikas.github.io/CompoCD/alpine/stable/main" >> /etc/apk/repositories
+apk update
+apk add compocd
+```
+
+The package includes an OpenRC service:
+
+```sh
 sudo rc-update add compocd default
 sudo rc-service compocd start
 ```
 
-Services are not enabled automatically. Ensure the service account can access Docker and write to the configured project directory.
+## macOS
+
+### Homebrew
+
+**Note:** Homebrew is only available for macOS. Linux users should use the distribution-specific instructions above.
+
+```sh
+brew install --cask EErikas/tap/compocd
+```
 
 ## Standalone binary
 
-Select your operating system and architecture on the [download page](index.md). If downloading in a browser, rename the file (for example, `compocd-linux-amd64`) to `compocd`. Then make it executable and check its version:
+If your distribution is not listed, or you prefer a standalone binary, download it from the [download page](index.md).
+
+Select your operating system and architecture on the download page. Rename the file to `compocd`, make it executable, and verify:
 
 ```sh
 chmod +x compocd
-./compocd -version
+./compocd version
 ```
 
-By default, CompoCD reads `config.yaml` from the current working directory. Set `COMPOCD_CONFIG` to use a different file; relative paths are resolved from the current working directory:
+By default, CompoCD reads `config.yaml` from the current working directory. Set `COMPOCD_CONFIG` to use a different file:
 
 ```sh
-COMPOCD_CONFIG=/etc/compocd/config.yaml ./compocd -run
+COMPOCD_CONFIG=/etc/compocd/config.yaml ./compocd run
 ```
 
-For service installations, a common layout is the executable in `/usr/local/bin`, configuration in `/etc/compocd/config.yaml`, and working data in `/var/lib/compocd`.
+## Service setup
 
-## Manual service setup
-
-These steps are for standalone binaries installed at `/usr/local/bin/compocd`. Linux packages already install service files that use the package-managed executable at `/usr/bin/compocd`; use the package service instructions above instead.
-
-Create the configuration and working directories, install the binary and configuration, then check that CompoCD can reconcile once:
-
-```sh
-sudo mkdir -p /etc/compocd /var/lib/compocd
-sudo install -m 755 compocd /usr/local/bin/compocd
-sudo install -m 600 config.yaml /etc/compocd/config.yaml
-COMPOCD_CONFIG=/etc/compocd/config.yaml /usr/local/bin/compocd -fetch
-```
-
-Set `project.dir` in the configuration to `/var/lib/compocd`. The service account must be able to access Docker and write to that directory. Protect the configuration file, Git credentials, and age key from unauthorized access.
+For production deployments, run CompoCD as a system service. Linux package installations (APT, DNF, APK) include service files that run `/usr/bin/compocd` with `/etc/compocd/config.yaml`.
 
 ### Linux with systemd
+
+The package manager installs a systemd unit automatically. After creating your configuration, enable and start the service:
+
+```sh
+sudo systemctl enable --now compocd
+sudo systemctl status compocd
+```
+
+### Alpine Linux with OpenRC
+
+The package manager installs an OpenRC service automatically. After creating your configuration, enable and start the service:
+
+```sh
+sudo rc-update add compocd default
+sudo rc-service compocd start
+```
+
+### Manual service setup (standalone binaries)
+
+If you installed a standalone binary to `/usr/local/bin/compocd`, create the service files manually.
+
+#### Linux with systemd
 
 Create `/etc/systemd/system/compocd.service`:
 
@@ -66,7 +133,7 @@ After=docker.service
 Type=simple
 WorkingDirectory=/var/lib/compocd
 Environment=COMPOCD_CONFIG=/etc/compocd/config.yaml
-ExecStart=/usr/local/bin/compocd -run
+ExecStart=/usr/local/bin/compocd run
 Restart=on-failure
 RestartSec=10s
 
@@ -79,18 +146,9 @@ Enable and start the service:
 ```sh
 sudo systemctl daemon-reload
 sudo systemctl enable --now compocd
-sudo systemctl status compocd
 ```
 
-### Alpine Linux with OpenRC
-
-Alpine uses OpenRC rather than systemd. Install and start Docker:
-
-```sh
-sudo apk add docker
-sudo rc-update add docker default
-sudo rc-service docker start
-```
+#### Alpine Linux with OpenRC
 
 Create `/etc/init.d/compocd`:
 
@@ -100,7 +158,7 @@ Create `/etc/init.d/compocd`:
 name="CompoCD"
 description="CompoCD GitOps stack reconciler"
 command="/usr/local/bin/compocd"
-command_args="-run"
+command_args="run"
 command_background=true
 directory="/var/lib/compocd"
 pidfile="/run/${RC_SVCNAME}.pid"
@@ -120,4 +178,4 @@ sudo rc-service compocd start
 sudo rc-service compocd status
 ```
 
-Stop the service with `sudo rc-service compocd stop`. To follow logs, use the system logging configured on your Alpine installation (for example, `logread -f` when using BusyBox syslog).
+Set `project.dir` in the configuration to `/var/lib/compocd`. The service account must be able to access Docker and write to that directory. Protect the configuration file, Git credentials, and age key from unauthorized access.
