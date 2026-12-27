@@ -165,5 +165,3 @@ go build -o compocd ./cmd
 - `internal/stack/` - Stack resolution and orchestration
 - `internal/sops/` - Encryption/decryption
 - `internal/docker/` - Docker composition operations
-
-See the [Development guide](development.md) for more information.
