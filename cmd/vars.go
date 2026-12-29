@@ -1,12 +1,14 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
-	"github.com/EErikas/CompoCD/internal/docker"
 	"github.com/EErikas/CompoCD/internal/repo"
 	"github.com/EErikas/CompoCD/internal/stack"
 	"github.com/goccy/go-yaml"
@@ -42,11 +44,21 @@ var fetchCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		config = setup()
 		if err := refresh(&config); err != nil {
-			slog.Error("Failed to fetch repo", "fetch_error", err)
+			slog.Error("Failed to fetch and apply stacks", "fetch_error", err)
 			os.Exit(1)
 		}
-		slog.Info("Starting Stack...")
-		config.StartStack()
+	},
+}
+
+var validateCmd = &cobra.Command{
+	Use:   "validate",
+	Short: "Check the config file for errors without applying it",
+	Run: func(cmd *cobra.Command, args []string) {
+		if err := stack.ValidateConfigFile(configFile); err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+		fmt.Println("Configuration is valid.")
 	},
 }
 
@@ -65,10 +77,14 @@ var offlineCmd = &cobra.Command{
 
 var pruneCmd = &cobra.Command{
 	Use:   "prune",
-	Short: "Prune unused Docker resources",
+	Short: "Remove unused Docker resources created by this CompoCD instance",
+	Long: "Remove Docker resources created by this CompoCD instance that no active stack uses:\n" +
+		"stopped containers, networks and volumes of stacks no longer in the repository, and images\n" +
+		"its containers no longer use. Resources without CompoCD's labels, or labelled\n" +
+		"io.github.eerikas.compocd.prune=false, are never touched. Needs the config file and lock file.",
 	Run: func(cmd *cobra.Command, args []string) {
-		dockerClient := docker.SetupDocker()
-		report, err := dockerClient.Prune()
+		config = setup()
+		report, err := config.Prune()
 		if err != nil {
 			slog.Error("Failed to prune Docker resources", "pruning_error", err)
 			os.Exit(1)
@@ -89,14 +105,36 @@ var destroyCmd = &cobra.Command{
 var runCmd = &cobra.Command{
 	Use:   "run",
 	Short: "Run main reconciliation loop",
+	Long: "Run main reconciliation loop.\n\n" +
+		"Send SIGUSR1 to sync immediately. SIGINT/SIGTERM stop the loop after the current sync finishes.",
 	Run: func(cmd *cobra.Command, args []string) {
 		config = setup()
+
+		shutdown, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+		defer stop()
+		syncNow := make(chan os.Signal, 1)
+		signal.Notify(syncNow, syscall.SIGUSR1)
+
 		for {
 			if err := refresh(&config); err != nil {
 				slog.Error("Failed to refresh: ", "update_error", err)
 			}
+			if shutdown.Err() != nil {
+				slog.Info("Shutting down")
+				return
+			}
 			slog.Info(fmt.Sprintf("Next check in %d seconds", config.RefreshInterval))
-			time.Sleep(time.Second * time.Duration(config.RefreshInterval))
+			timer := time.NewTimer(time.Second * time.Duration(config.RefreshInterval))
+			select {
+			case <-shutdown.Done():
+				timer.Stop()
+				slog.Info("Shutting down")
+				return
+			case <-syncNow:
+				timer.Stop()
+				slog.Info("Sync requested")
+			case <-timer.C:
+			}
 		}
 	},
 }

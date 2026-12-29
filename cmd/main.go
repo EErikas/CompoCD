@@ -58,7 +58,7 @@ func init() {
 
 	createConfigCmd.MarkFlagsRequiredTogether("auth-type", "auth-secret")
 
-	rootCmd.AddCommand(versionCmd, fetchCmd, offlineCmd, pruneCmd, destroyCmd, runCmd, createConfigCmd)
+	rootCmd.AddCommand(versionCmd, fetchCmd, offlineCmd, pruneCmd, destroyCmd, runCmd, createConfigCmd, validateCmd)
 
 	if runtime.GOOS == "darwin" {
 
