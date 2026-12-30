@@ -9,9 +9,10 @@ import (
 
 // Docker manages Docker Compose projects and Docker resource pruning.
 type Docker struct {
-	ctx     context.Context
-	client  client.APIClient
-	compose api.Compose
+	ctx      context.Context
+	client   client.APIClient
+	compose  api.Compose
+	instance string // InstanceLabel value
 }
 
 // PruneReport summarizes resources removed by a Docker prune operation.

@@ -19,8 +19,8 @@ import (
 	"github.com/docker/compose/v5/pkg/compose"
 )
 
-// SetupDocker initializes the Docker CLI and Docker Compose service.
-func SetupDocker() Docker {
+// SetupDocker connects to Docker; instance (project.name) labels everything CompoCD creates.
+func SetupDocker(instance string) Docker {
 	dockerCLI, err := command.NewDockerCli()
 	if err != nil {
 		slog.Error("Failed to create docker CLI", "docker_create_error", err)
@@ -39,9 +39,10 @@ func SetupDocker() Docker {
 	}
 
 	return Docker{
-		ctx:     context.Background(),
-		client:  dockerCLI.Client(),
-		compose: service,
+		ctx:      context.Background(),
+		client:   dockerCLI.Client(),
+		compose:  service,
+		instance: instanceName(instance),
 	}
 
 }
@@ -82,6 +83,7 @@ func (d *Docker) StartService(name string, files []string) (resultErr error) {
 	if loadErr != nil {
 		return fmt.Errorf("load project: %w", loadErr)
 	}
+	addManagedLabels(project, d.instance)
 
 	upOptions := api.UpOptions{
 		Create: api.CreateOptions{
