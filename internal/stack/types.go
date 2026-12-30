@@ -23,7 +23,8 @@ type Node struct {
 	stacks         map[string][]string
 }
 
-// LockConfig records Docker Compose project names managed by CompoCD.
+// LockConfig is the content of compocd.lock: deployed stacks and the images they used.
 type LockConfig struct {
-	Stacks []string `yaml:"stacks"`
+	Stacks []string `json:"stacks"`
+	Images []string `json:"images,omitempty"`
 }

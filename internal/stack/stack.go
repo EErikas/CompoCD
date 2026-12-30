@@ -1,6 +1,7 @@
 package stack
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -34,7 +35,7 @@ func SetupNode(path string) (Node, error) {
 
 	node.LockFile = filepath.Join(getLockfileDir(), LockFileName)
 	node.stacks = make(map[string][]string)
-	node.Docker = docker.SetupDocker()
+	node.Docker = docker.SetupDocker(node.Name)
 	node.DiskPath = node.Dir
 	return node, nil
 }
@@ -53,7 +54,7 @@ func (s *Node) StartStack() error {
 		return fmt.Errorf("find Compose files: %w", err)
 	}
 
-	if err := os.MkdirAll(DefaultLockFileDir, 0755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(s.LockFile), 0755); err != nil {
 		return fmt.Errorf("create lock file dir: %w", err)
 	}
 
@@ -71,7 +72,8 @@ func (s *Node) StartStack() error {
 			}
 		}
 	}
-	if _, err := s.writeLockFile(); err != nil {
+	lockConfig.Stacks = incoming
+	if err := s.writeLockFile(lockConfig); err != nil {
 		return fmt.Errorf("write lock file: %w", err)
 	}
 
@@ -101,6 +103,47 @@ func (s *Node) StartStack() error {
 		report.Print()
 	} else {
 		slog.Info("Skipping Docker pruning (disabled in config)")
+		// Keep tracking images so a later prune can clean up replaced ones.
+		if err := s.trackImages(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Prune removes this instance's unused resources, using the lock file's stacks and images.
+func (s *Node) Prune() (docker.PruneReport, error) {
+	lockConfig, exists, err := s.GetLockFile()
+	if err != nil {
+		return docker.PruneReport{}, fmt.Errorf("read lock file: %w", err)
+	}
+	if !exists {
+		// Without it every stack would look inactive.
+		return docker.PruneReport{}, fmt.Errorf("no lock file at %s; run a sync (fetch or run) before pruning", s.LockFile)
+	}
+	report, images, pruneErr := s.PruneManaged(lockConfig.Stacks, lockConfig.Images)
+	lockConfig.Images = images
+	if err := s.writeLockFile(lockConfig); err != nil {
+		return report, errors.Join(pruneErr, fmt.Errorf("write lock file: %w", err))
+	}
+	return report, pruneErr
+}
+
+// trackImages records the images managed containers use in the lock file.
+func (s *Node) trackImages() error {
+	lockConfig, _, err := s.GetLockFile()
+	if err != nil {
+		return fmt.Errorf("read lock file: %w", err)
+	}
+	current, err := s.ManagedImages()
+	if err != nil {
+		return err
+	}
+	images := append(lockConfig.Images, current...)
+	slices.Sort(images)
+	lockConfig.Images = slices.Compact(images)
+	if err := s.writeLockFile(lockConfig); err != nil {
+		return fmt.Errorf("write lock file: %w", err)
 	}
 	return nil
 }
@@ -123,24 +166,24 @@ func (s *Node) DestroyStack() {
 	}
 
 	s.stacks = make(map[string][]string)
-	if _, err := s.writeLockFile(); err != nil {
+	lockConfig.Stacks = nil
+	if err := s.writeLockFile(lockConfig); err != nil {
 		slog.Error("Failed to write lock file.", "lockfile_error", err)
 	}
 }
 
 // GetLockFile reads the lock file and reports whether it exists.
 func (s *Node) GetLockFile() (LockConfig, bool, error) {
+	data, err := os.ReadFile(s.LockFile)
+	if errors.Is(err, os.ErrNotExist) {
+		return LockConfig{}, false, nil
+	}
+	if err != nil {
+		return LockConfig{}, false, err
+	}
 	var lockConfig LockConfig
-
-	data, readErr := os.ReadFile(s.LockFile)
-	if errors.Is(readErr, os.ErrNotExist) {
-		return lockConfig, false, nil
-	}
-	if readErr != nil {
-		return lockConfig, false, readErr
-	}
-	if err := yaml.Unmarshal(data, &lockConfig); err != nil {
-		return lockConfig, true, err
+	if err := json.Unmarshal(data, &lockConfig); err != nil {
+		return LockConfig{}, true, fmt.Errorf("invalid lock file: %w", err)
 	}
 	return lockConfig, true, nil
 }
@@ -178,16 +221,16 @@ func (s *Node) getComposeFiles() error {
 		})
 }
 
-func (s *Node) writeLockFile() (LockConfig, error) {
-	lockConfig := LockConfig{
-		Stacks: slices.Collect(maps.Keys(s.stacks)),
+func (s *Node) writeLockFile(lockConfig LockConfig) error {
+	slices.Sort(lockConfig.Stacks)
+	if lockConfig.Stacks == nil {
+		lockConfig.Stacks = []string{} // write [] rather than null
 	}
-	data, marshallErr := yaml.Marshal(&lockConfig)
-	if marshallErr == nil {
-		writeErr := os.WriteFile(s.LockFile, data, 0644)
-		return lockConfig, writeErr
+	data, err := json.MarshalIndent(lockConfig, "", "  ")
+	if err != nil {
+		return err
 	}
-	return lockConfig, marshallErr
+	return os.WriteFile(s.LockFile, append(data, '\n'), 0644)
 }
 
 func getLockfileDir() string {
