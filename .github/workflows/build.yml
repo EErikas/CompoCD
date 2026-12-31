@@ -62,9 +62,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Use the commit time for every file in the package so it is reproducible.
           SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" python3 packaging/unraid/unraid.py build \
-            --version "${GITHUB_REF_NAME#v}" --binary "$binary" --out dist/unraid
+            --version "${GITHUB_REF_NAME#v}"\
+            --binary "$(jq -r 'first(.[] | select(.type == "Binary" and .goos == "linux" and .goarch == "amd64") | .path)' dist/artifacts.json)"\
+            --out dist/unraid
 
       - name: Upload Unraid plugin to release
         env:
