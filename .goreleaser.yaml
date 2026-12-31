@@ -33,12 +33,6 @@ nfpms:
     description: Keep Docker Compose applications in sync with a Git repository.
     license: Apache-2.0
     bindir: /usr/bin
-    contents:
-      - src: packaging/sample_config.yaml
-        dst: /etc/compocd/config.yaml
-        type: config|noreplace
-        file_info:
-          mode: 0600
 
     # Signs .deb and .rpm packages using your GPG/PGP key
     deb:
