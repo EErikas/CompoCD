@@ -58,6 +58,25 @@ jobs:
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           NFPM_PASSPHRASE: ${{ secrets.APT_RPM_SIGNING_PASSPHRASE }}
 
+      - name: Build Unraid plugin
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 packaging/unraid/test_unraid.py
+          binary="$(jq -r 'first(.[] | select(.type == "Binary" and .goos == "linux" and .goarch == "amd64") | .path)' dist/artifacts.json)"
+          if [ -z "$binary" ] || [ "$binary" = "null" ]; then
+            echo "Linux amd64 binary not found in dist/artifacts.json" >&2
+            exit 1
+          fi
+          # Use the commit time for every file in the package so it is reproducible.
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" python3 packaging/unraid/unraid.py build \
+            --version "${GITHUB_REF_NAME#v}" --binary "$binary" --out dist/unraid
+
+      - name: Upload Unraid plugin to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/unraid/* --clobber
+
       - name: Clean up signing keys
         if: always()
         run: rm -f "$RUNNER_TEMP/gpg.asc" "$RUNNER_TEMP/apk.rsa"

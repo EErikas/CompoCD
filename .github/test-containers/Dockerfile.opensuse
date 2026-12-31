@@ -1,10 +1,9 @@
 FROM opensuse/leap:16.1
 
-ARG TARGETARCH
+RUN rpm --import https://eerikas.github.io/CompoCD/rpm/repodata/repomd.xml.key
 
-RUN zypper --non-interactive install ca-certificates
+RUN zypper --non-interactive addrepo --refresh https://eerikas.github.io/CompoCD/rpm/ compocd
 
-RUN zypper --non-interactive install \
-    "https://github.com/EErikas/CompoCD/releases/latest/download/compocd-linux-${TARGETARCH}.rpm"
+RUN zypper --non-interactive install compocd
 
 CMD ["compocd", "version"]

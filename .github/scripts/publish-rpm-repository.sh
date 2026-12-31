@@ -10,18 +10,16 @@ repo_init "$@"
 : "${APT_RPM_SIGNING_PASSPHRASE?Set the APT_RPM_SIGNING_PASSPHRASE secret (it may be empty)}"
 repo_require_packages compocd-linux-amd64.rpm compocd-linux-arm64.rpm
 
-rpm_source_dir="$REPO_WORK_DIR/rpm-packages"
+# Packages sit next to the metadata: zypper ignores xml:base and absolute hrefs,
+# so they must be reachable relative to the repository URL.
 rpm_repo_dir="$REPO_SITE_DIR/rpm"
-mkdir "$rpm_source_dir" "$rpm_repo_dir"
+mkdir "$rpm_repo_dir"
 install -m 0644 \
   "$REPO_PACKAGES_DIR/compocd-linux-amd64.rpm" \
   "$REPO_PACKAGES_DIR/compocd-linux-arm64.rpm" \
-  "$rpm_source_dir/"
+  "$rpm_repo_dir/"
 
-createrepo_c \
-  --baseurl="$REPO_RELEASE_BASE_URL/" \
-  --outputdir "$rpm_repo_dir" \
-  "$rpm_source_dir"
+createrepo_c "$rpm_repo_dir"
 
 repo_setup_gpg_signer
 repo_gpg_sign --detach-sign --armor \
