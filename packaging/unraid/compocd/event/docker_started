@@ -1,0 +1,3 @@
+#!/bin/bash
+# Unraid emits this event once the Docker service is up (the array is mounted by then).
+/etc/rc.d/rc.compocd autostart

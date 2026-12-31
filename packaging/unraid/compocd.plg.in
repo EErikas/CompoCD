@@ -1,0 +1,90 @@
+<?xml version='1.0' standalone='yes'?>
+<!--
+  Template for the CompoCD Unraid plugin.
+  Placeholders (@...@) are filled in, XML-escaped, by packaging/unraid/unraid.py.
+  Inline scripts avoid raw "&" and "<" because this file is parsed as XML.
+-->
+<!DOCTYPE PLUGIN [
+<!ENTITY name          "compocd">
+<!ENTITY author        "EErikas">
+<!ENTITY version       "@PLUGIN_VERSION@">
+<!ENTITY appversion    "@APP_VERSION@">
+<!ENTITY pluginURL     "@PLUGIN_URL@">
+<!ENTITY package       "@PACKAGE_FILE@">
+<!ENTITY packageURL    "@PACKAGE_URL@">
+<!ENTITY packageSHA256 "@PACKAGE_SHA256@">
+<!ENTITY plugdir       "/boot/config/plugins/&name;">
+<!ENTITY emhttp        "/usr/local/emhttp/plugins/&name;">
+]>
+
+<PLUGIN name="&name;"
+        author="&author;"
+        version="&version;"
+        pluginURL="&pluginURL;"
+        launch="Docker"
+        icon="git"
+        support="https://github.com/EErikas/CompoCD/issues"
+        min="6.12.0">
+
+<CHANGES>
+### &version;
+- CompoCD &appversion;. Release notes: https://github.com/EErikas/CompoCD/releases
+</CHANGES>
+
+<!-- Stop a running instance and drop packages from older versions before installing. -->
+<FILE Run="/bin/bash">
+<INLINE>
+if [ -x /etc/rc.d/rc.compocd ]; then
+  /etc/rc.d/rc.compocd stop
+fi
+mkdir -p &plugdir;
+for pkg in &plugdir;/&name;-*.txz; do
+  if [ -f "$pkg" ]; then
+    if [ "$(basename "$pkg")" != "&package;" ]; then
+      rm -f "$pkg"
+    fi
+  fi
+done
+</INLINE>
+</FILE>
+
+<!-- The Slackware package: binary, rc script, event hooks and WebGUI page. -->
+<FILE Name="&plugdir;/&package;" Run="upgradepkg --install-new">
+<URL>&packageURL;</URL>
+<SHA256>&packageSHA256;</SHA256>
+</FILE>
+
+<!-- Seed persistent settings on first install, then start the service if it is enabled. -->
+<FILE Run="/bin/bash">
+<INLINE>
+if [ ! -f &plugdir;/compocd.cfg ]; then
+  cp &emhttp;/default/compocd.cfg &plugdir;/compocd.cfg
+fi
+if [ ! -f &plugdir;/config.yaml ]; then
+  cp &emhttp;/default/config.yaml &plugdir;/config.yaml
+fi
+/etc/rc.d/rc.compocd autostart
+echo ""
+echo "CompoCD &appversion; is installed."
+echo "Configure it on the Docker tab, CompoCD section."
+echo ""
+</INLINE>
+</FILE>
+
+<!-- Uninstall: stop the service and remove the package. User settings on the flash drive are kept. -->
+<FILE Run="/bin/bash" Method="remove">
+<INLINE>
+if [ -x /etc/rc.d/rc.compocd ]; then
+  /etc/rc.d/rc.compocd stop
+fi
+removepkg &name;
+rm -rf &emhttp;
+rm -f &plugdir;/&name;-*.txz
+echo ""
+echo "CompoCD has been removed. Running stacks were left untouched."
+echo "Settings were kept in &plugdir;; delete that folder to remove them."
+echo ""
+</INLINE>
+</FILE>
+
+</PLUGIN>

@@ -1,0 +1,3 @@
+#!/bin/bash
+# Stop reconciling before Unraid shuts the Docker service down.
+/etc/rc.d/rc.compocd stop

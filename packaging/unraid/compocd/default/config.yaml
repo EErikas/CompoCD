@@ -1,0 +1,19 @@
+---
+# CompoCD configuration for Unraid.
+# Edit this on the Docker tab (CompoCD section), or directly at
+# /boot/config/plugins/compocd/config.yaml.
+# Docs: https://eerikas.github.io/CompoCD/configuration/
+project:
+  name: unraid
+  # Keep the checkout on the array or cache so relative bind mounts in your
+  # Compose files (for example ./data) do not end up in RAM.
+  dir: /mnt/user/appdata/compocd/repo
+  refreshInterval: 300
+  prune: false
+  # sops_age_key: AGE-SECRET-KEY-...
+git:
+  repo: https://github.com/example/homelab.git
+  branch: main
+  repoPath: stacks
+  # authType: https
+  # authSecret: <personal access token>

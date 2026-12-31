@@ -28,6 +28,25 @@ run = "go build ./..."
 description = "Lint YAML files"
 run = ".venv/bin/yamllint -c .yamllint.yml ."
 
+[tasks.unraid-binary]
+description = "Compile the linux/amd64 compocd binary used by the Unraid plugin into dist/unraid-bin/compocd"
+env = { CGO_ENABLED = "0", GOOS = "linux", GOARCH = "amd64" }
+run = "go build -trimpath -ldflags '-s -w -X main.version=0.0.0-dev' -o dist/unraid-bin/compocd ./cmd"
+
+[tasks.unraid-build]
+description = "Build the Unraid plugin (.txz and .plg) into dist/unraid"
+depends = ["unraid-binary"]
+run = "python3 packaging/unraid/unraid.py build --version 0.0.0-dev --binary dist/unraid-bin/compocd --out dist/unraid"
+
+[tasks.unraid-serve]
+description = "Build the Unraid plugin and serve it on the LAN for installing on a test server (args: --host IP --port N)"
+depends = ["unraid-binary", "unraid-build"]
+run = "python3 packaging/unraid/unraid.py serve --binary dist/unraid-bin/compocd"
+
+[tasks.unraid-test]
+description = "Test the Unraid plugin build script"
+run = "python3 packaging/unraid/test_unraid.py"
+
 [tasks.release-check]
 description="Verify GoReleaser config"
 run="goreleaser check"

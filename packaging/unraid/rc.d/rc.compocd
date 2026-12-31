@@ -1,0 +1,234 @@
+#!/bin/bash
+#
+# rc.compocd - control CompoCD on Unraid.
+#
+# Settings live on the flash drive so they survive reboots:
+#   /boot/config/plugins/compocd/compocd.cfg   service settings (this script)
+#   /boot/config/plugins/compocd/config.yaml   CompoCD configuration
+#
+# One-off jobs (sync while stopped, prune, destroy) run in the background and
+# write to the same log; only one job runs at a time.
+
+PLUGIN="compocd"
+PLUGDIR="/boot/config/plugins/${PLUGIN}"
+CFG="${PLUGDIR}/compocd.cfg"
+BIN="/usr/local/bin/compocd"
+PIDFILE="/var/run/compocd.pid"
+JOBPIDFILE="/var/run/compocd-job.pid"
+JOBNAMEFILE="/var/run/compocd-job.name"
+LOG="/var/log/compocd.log"
+STOP_TIMEOUT=60
+
+# Defaults, overridden by compocd.cfg.
+SERVICE="disable"
+DATA_DIR="/mnt/user/appdata/compocd"
+CONFIG_FILE="${PLUGDIR}/config.yaml"
+
+if [ -f "$CFG" ]; then
+  # shellcheck source=/dev/null
+  source "$CFG"
+fi
+
+log_line() {
+  echo "$(date '+%Y/%m/%d %H:%M:%S') PLUGIN $*" >>"$LOG"
+}
+
+is_running() {
+  [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null
+}
+
+job_running() {
+  [ -f "$JOBPIDFILE" ] && kill -0 "$(cat "$JOBPIDFILE")" 2>/dev/null
+}
+
+docker_running() {
+  [ -S /var/run/docker.sock ] && docker info >/dev/null 2>&1
+}
+
+require_docker() {
+  if ! docker_running; then
+    echo "Docker is not running; start the Docker service first."
+    return 1
+  fi
+}
+
+require_config() {
+  if [ ! -f "$CONFIG_FILE" ]; then
+    echo "Configuration file $CONFIG_FILE not found."
+    return 1
+  fi
+}
+
+require_no_job() {
+  if job_running; then
+    echo "A '$(cat "$JOBNAMEFILE" 2>/dev/null)' job is still running; wait for it to finish."
+    return 1
+  fi
+}
+
+prepare_data_dir() {
+  if ! mkdir -p "$DATA_DIR"; then
+    echo "Unable to create data directory $DATA_DIR."
+    return 1
+  fi
+}
+
+# run_job NAME COMPOCD-ARGS... - run a one-off compocd command in the background.
+run_job() {
+  local name="$1"
+  shift
+  require_no_job || return 1
+  prepare_data_dir || return 1
+  cd "$DATA_DIR" || return 1
+
+  log_line "$name started"
+  # The wrapper logs the exit code so the WebGUI can show how the job ended.
+  nohup bash -c '
+    name="$1"; shift
+    "$@"
+    rc=$?
+    echo "$(date "+%Y/%m/%d %H:%M:%S") PLUGIN $name finished (exit code $rc)"
+  ' _ "$name" env LOCKFILE_DIR="$DATA_DIR" "$BIN" "$@" --config "$CONFIG_FILE" \
+    </dev/null >>"$LOG" 2>&1 &
+  echo $! >"$JOBPIDFILE"
+  echo "$name" >"$JOBNAMEFILE"
+  echo "Started $name in the background; follow progress in the log."
+}
+
+compocd_start() {
+  if is_running; then
+    echo "CompoCD is already running."
+    return 0
+  fi
+  require_no_job || return 1
+  require_docker || return 1
+  require_config || return 1
+  prepare_data_dir || return 1
+
+  echo "Starting CompoCD..."
+  log_line "service starting"
+  cd "$DATA_DIR" || return 1
+  LOCKFILE_DIR="$DATA_DIR" nohup "$BIN" run --config "$CONFIG_FILE" \
+    </dev/null >>"$LOG" 2>&1 &
+  echo $! >"$PIDFILE"
+
+  sleep 1
+  if is_running; then
+    echo "CompoCD started."
+  else
+    rm -f "$PIDFILE"
+    echo "CompoCD failed to start; see $LOG."
+    return 1
+  fi
+}
+
+compocd_stop() {
+  if ! is_running; then
+    rm -f "$PIDFILE"
+    echo "CompoCD is not running."
+    return 0
+  fi
+
+  # CompoCD finishes the sync in progress before exiting on SIGTERM.
+  echo "Stopping CompoCD..."
+  log_line "service stopping"
+  local pid
+  pid="$(cat "$PIDFILE")"
+  kill "$pid" 2>/dev/null
+  for _ in $(seq 1 "$STOP_TIMEOUT"); do
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 1
+  done
+  if kill -0 "$pid" 2>/dev/null; then
+    log_line "service did not stop within ${STOP_TIMEOUT}s; killing it"
+    kill -9 "$pid" 2>/dev/null
+  fi
+  rm -f "$PIDFILE"
+  echo "CompoCD stopped."
+}
+
+compocd_status() {
+  if job_running; then
+    echo "Job running: $(cat "$JOBNAMEFILE" 2>/dev/null)."
+  fi
+  if is_running; then
+    echo "CompoCD is running (pid $(cat "$PIDFILE"))."
+    return 0
+  fi
+  echo "CompoCD is stopped."
+  return 1
+}
+
+# Fetch and apply now: wake the running service, or run a single fetch.
+compocd_sync() {
+  if is_running; then
+    kill -USR1 "$(cat "$PIDFILE")"
+    log_line "sync requested"
+    echo "Sync requested; follow progress in the log."
+    return 0
+  fi
+  require_docker || return 1
+  require_config || return 1
+  run_job "fetch" fetch
+}
+
+compocd_prune() {
+  require_docker || return 1
+  run_job "prune" prune
+}
+
+# Remove every stack CompoCD manages. The service is stopped and autostart is
+# disabled first, otherwise the next sync would deploy the stacks again.
+compocd_destroy() {
+  require_docker || return 1
+  require_config || return 1
+  require_no_job || return 1
+  compocd_stop
+  if [ -f "$CFG" ]; then
+    sed -i 's/^SERVICE=.*/SERVICE="disable"/' "$CFG"
+  fi
+  echo "Autostart disabled."
+  run_job "destroy" destroy
+}
+
+compocd_validate() {
+  "$BIN" validate --config "${1:-$CONFIG_FILE}"
+}
+
+case "$1" in
+  start)
+    compocd_start
+    ;;
+  stop)
+    compocd_stop
+    ;;
+  restart)
+    compocd_stop
+    compocd_start
+    ;;
+  status)
+    compocd_status
+    ;;
+  sync)
+    compocd_sync
+    ;;
+  prune)
+    compocd_prune
+    ;;
+  destroy)
+    compocd_destroy
+    ;;
+  validate)
+    compocd_validate "$2"
+    ;;
+  autostart)
+    # Used by the plugin installer and the docker_started event.
+    if [ "$SERVICE" = "enable" ] && docker_running; then
+      compocd_start
+    fi
+    ;;
+  *)
+    echo "Usage: $0 {start|stop|restart|status|sync|prune|destroy|validate [file]|autostart}"
+    exit 1
+    ;;
+esac

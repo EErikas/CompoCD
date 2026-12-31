@@ -1,0 +1,256 @@
+Menu="Docker:2"
+Title="CompoCD"
+Tag="git"
+Markdown="false"
+---
+<?php
+$plugin  = 'compocd';
+$plugdir = "/boot/config/plugins/$plugin";
+$webdir  = "/plugins/$plugin/include";
+// Cache-bust static assets when the plugin is updated.
+$assetVersion = @filemtime("$webdir/ace.js") ?: time();
+$assetVersionCompocdCSS = @filemtime("$webdir/compocd.css") ?: $assetVersion;
+$assetVersionPrism = @filemtime("$webdir/prism.js") ?: $assetVersion;
+$assetVersionYaml = @filemtime("$webdir/prism-yaml.js") ?: $assetVersion;
+$assetVersionEditor = @filemtime("$webdir/yaml-editor.js") ?: $assetVersion;
+
+
+$cfg     = @parse_ini_file("$plugdir/compocd.cfg") ?: [];
+$service = ($cfg['SERVICE'] ?? 'disable') === 'enable' ? 'enable' : 'disable';
+$dataDir = $cfg['DATA_DIR'] ?? '/mnt/user/appdata/compocd';
+$config  = @file_get_contents("$plugdir/config.yaml") ?: '';
+$version = trim(@shell_exec('/usr/local/bin/compocd version 2>/dev/null') ?: 'unknown');
+
+$isDark = in_array($display['theme'] ?? 'white', ['black', 'gray']);
+$aceTheme = $isDark ? 'ace/theme/tomorrow_night' : 'ace/theme/tomorrow';
+?>
+<link type="text/css" rel="stylesheet" href="<?=$webdir?>/compocd.css?v=<?=$assetVersionCompocdCSS?>">
+<link type="text/css" rel="stylesheet" href="<?=$webdir?>/prism.css?v=<?=$assetVersionCSS?>">
+<script src="<?=$webdir?>/ace/ace.js?v=<?=$assetVersion?>"></script>
+<script src="<?=$webdir?>/ace/keybinding-vscode.js"></script>
+<script src="<?=$webdir?>/yaml-editor.js?v=<?=$assetVersionEditor?>"></script>
+<script>
+  var compocdAceTheme = "<?=$aceTheme?>";
+</script>
+
+<div class="title"><span class="left"><i class="fa fa-git title"></i>CompoCD service</span></div>
+<dl>
+  <dt>Version:</dt>
+  <dd><?=htmlspecialchars($version)?></dd>
+
+  <dt>Status:</dt>
+  <dd>
+    <span id="compocd-status" class="compocd-stopped">Checking...</span>
+    <span id="compocd-job" class="compocd-job"></span>
+  </dd>
+
+  <dt>Service:</dt>
+  <dd>
+    <input type="button" id="compocd-start" value="Start" onclick="compocdAction('start')" disabled>
+    <input type="button" id="compocd-stop" value="Stop" onclick="compocdAction('stop')" disabled>
+    <input type="button" id="compocd-restart" value="Restart" onclick="compocdAction('restart')" disabled>
+  </dd>
+
+  <dt>Managed stacks:</dt>
+  <dd id="compocd-stacks" class="compocd-stacks"><span class="compocd-hint">none yet</span></dd>
+
+  <dt>Start automatically with Docker:</dt>
+  <dd>
+    <select id="compocd-service" onchange="compocdDirty()">
+      <option value="disable" <?=$service === 'disable' ? 'selected' : ''?>>No</option>
+      <option value="enable" <?=$service === 'enable' ? 'selected' : ''?>>Yes</option>
+    </select>
+  </dd>
+
+  <dt>Data directory:</dt>
+  <dd>
+    <input type="text" id="compocd-data-dir" value="<?=htmlspecialchars($dataDir)?>" oninput="compocdDirty()">
+    <br><span class="compocd-hint">Working directory and lock file location. Keep it on the array or cache.</span>
+  </dd>
+</dl>
+
+<div class="title"><span class="left"><i class="fa fa-wrench title"></i>Actions</span></div>
+<dl>
+  <dt><input type="button" id="compocd-sync" value="Fetch now" onclick="compocdAction('sync')"></dt>
+  <dd class="compocd-hint">Pull the latest commit and apply every stack now, without waiting for the refresh interval.</dd>
+
+  <dt><input type="button" id="compocd-prune" value="Prune Docker" onclick="compocdPrune()"></dt>
+  <dd class="compocd-hint">Remove unused resources CompoCD created: stopped containers, networks and volumes of stacks no longer in the repository, and images its containers no longer use.
+    Containers from Unraid templates are never touched.</dd>
+
+  <dt><input type="button" id="compocd-destroy" value="Delete all stacks" onclick="compocdDestroy()"></dt>
+  <dd class="compocd-hint">Stop CompoCD, turn off autostart and remove every managed stack.
+    <span class="compocd-danger">Their volumes and images are deleted too.</span></dd>
+</dl>
+
+<div class="title"><span class="left"><i class="fa fa-file-code-o title"></i>Configuration (config.yaml)</span></div>
+<div id="editor-container" style="height: 400px; width: 100%; border: 1px solid #444; border-radius: 4px;"></div>
+<textarea id="compocd-config" style="display:none;"><?=htmlspecialchars($config)?></textarea>
+<p>
+  <input type="button" value="Validate" onclick="compocdValidate()">
+  <input type="button" id="compocd-save" value="Save and apply" onclick="compocdSave()">
+  <input type="button" value="Revert" onclick="compocdRevert()">
+  <span id="compocd-dirty" class="compocd-dirty"></span>
+  <span id="compocd-message" class="compocd-message"></span>
+</p>
+<p class="compocd-hint">Tab indents with two spaces, Shift+Tab outdents. Press Esc, then Tab, to leave the editor.
+  Options: <a href="https://eerikas.github.io/CompoCD/configuration/" target="_blank">configuration reference</a>.</p>
+
+<div class="title"><span class="left"><i class="fa fa-list title"></i>Log (/var/log/compocd.log)</span></div>
+<textarea id="compocd-log" readonly></textarea>
+<p>
+  <label><input type="checkbox" id="compocd-follow" checked> Follow log</label>
+  <input type="button" value="Refresh" onclick="compocdRefresh()">
+</p>
+
+<script>
+var compocdURL = '<?=$webdir?>/action.php';
+var compocdToken = '<?=htmlspecialchars($var['csrf_token'] ?? '', ENT_QUOTES)?>';
+var compocdSaved = {
+  config: $('#compocd-config').val(),
+  service: $('#compocd-service').val(),
+  dataDir: $('#compocd-data-dir').val()
+};
+var compocdState = {running: false, job: '', stacks: []};
+var compocdEditor = YamlEditor(document.getElementById('editor-container'), {
+    onChange: compocdDirty,
+    value: $('#compocd-config').val(),
+    theme: compocdAceTheme,
+    keybinding: 'ace/ext/keybinding-vscode'
+});
+
+function compocdPost(data, done) {
+  data.csrf_token = compocdToken;
+  return $.post(compocdURL, data, done, 'json').fail(function(xhr) {
+    compocdMessage(false, 'Request failed: ' + xhr.status + ' ' + xhr.statusText);
+  });
+}
+
+function compocdMessage(ok, text) {
+  $('#compocd-message').text(text || '').toggleClass('error', !ok).toggleClass('success', ok && !!text);
+}
+
+function compocdDirty() {
+  var dirty = compocdEditor.getValue() !== compocdSaved.config ||
+    $('#compocd-service').val() !== compocdSaved.service ||
+    $('#compocd-data-dir').val() !== compocdSaved.dataDir;
+  $('#compocd-dirty').text(dirty ? 'Unsaved changes' : '');
+  return dirty;
+}
+
+function compocdShowStatus(state) {
+  if (!state || state.running === undefined) return;
+  compocdState = state;
+  var busy = !!state.job;
+  $('#compocd-status').text(state.running ? 'Running' : 'Stopped')
+    .toggleClass('compocd-running', state.running).toggleClass('compocd-stopped', !state.running);
+  $('#compocd-job').text(busy ? 'Running job: ' + state.job + '...' : '');
+  $('#compocd-start').prop('disabled', state.running || busy);
+  $('#compocd-stop').prop('disabled', !state.running);
+  $('#compocd-restart, #compocd-sync, #compocd-prune, #compocd-destroy, #compocd-save').prop('disabled', busy);
+
+  var stacks = $('#compocd-stacks').empty();
+  if (state.stacks && state.stacks.length) {
+    state.stacks.forEach(function(name) { stacks.append($('<code>').text(name)); });
+  } else {
+    stacks.append($('<span class="compocd-hint">').text('none yet'));
+  }
+}
+
+function compocdAction(action, extra) {
+  compocdMessage(true, 'Working...');
+  compocdPost($.extend({action: action}, extra || {}), function(res) {
+    compocdMessage(res.ok, res.message);
+    compocdShowStatus(res);
+    compocdLog();
+  });
+}
+
+function compocdPrune() {
+  if (!confirm('Remove unused resources created by CompoCD?\n\n' +
+      'Stopped containers, networks and volumes of stacks that are no longer in the repository, ' +
+      'and images its containers no longer use. Resources CompoCD did not create, and volumes ' +
+      'labelled io.github.eerikas.compocd.prune: "false", are kept.')) return;
+  compocdAction('prune');
+}
+
+function compocdDestroy() {
+  var list = compocdState.stacks.length ? compocdState.stacks.join(', ') : '(none recorded in the lock file)';
+  var answer = prompt('This stops CompoCD, turns off autostart and removes these stacks, ' +
+    'including their volumes and images:\n\n' + list + '\n\nType "delete" to confirm.');
+  if (answer === null) return;
+  if (answer.trim().toLowerCase() !== 'delete') {
+    compocdMessage(false, 'Not confirmed; nothing was deleted.');
+    return;
+  }
+  compocdAction('destroy', {confirm: 'delete'});
+  $('#compocd-service').val('disable');
+  compocdSaved.service = 'disable';
+  compocdDirty();
+}
+
+function compocdValidate() {
+  compocdPost({action: 'validate', config: compocdEditor.getValue()}, function(res) {
+    compocdMessage(res.ok, res.message);
+    compocdEditor.markErrors(res.ok ? '' : res.message);
+  });
+}
+
+function compocdSave() {
+  compocdMessage(true, 'Saving...');
+  var data = {
+    action: 'save',
+    service: $('#compocd-service').val(),
+    data_dir: $('#compocd-data-dir').val(),
+    config: compocdEditor.getValue()
+  };
+  compocdPost(data, function(res) {
+    compocdMessage(res.ok, res.message);
+    if (res.ok) {
+      compocdSaved = {config: data.config, service: data.service, dataDir: data.data_dir};
+      compocdEditor.markErrors('');
+      compocdDirty();
+      compocdShowStatus(res);
+      compocdLog();
+    } else {
+      compocdEditor.markErrors(res.message);
+    }
+  });
+}
+
+function compocdRevert() {
+  if (compocdDirty() && !confirm('Discard unsaved changes?')) return;
+  compocdEditor.setValue(compocdSaved.config);
+  $('#compocd-service').val(compocdSaved.service);
+  $('#compocd-data-dir').val(compocdSaved.dataDir);
+  compocdMessage(true, '');
+  compocdDirty();
+}
+
+function compocdLog() {
+  compocdPost({action: 'log'}, function(res) {
+    var log = $('#compocd-log');
+    var atBottom = log[0].scrollTop + log[0].clientHeight >= log[0].scrollHeight - 20;
+    if (log.val() === res.message) return;
+    log.val(res.message);
+    if (atBottom || !log.data('loaded')) log.scrollTop(log[0].scrollHeight);
+    log.data('loaded', true);
+  });
+}
+
+function compocdRefresh() {
+  compocdPost({action: 'status'}, compocdShowStatus);
+  compocdLog();
+}
+
+// Keep status and log current while the page is visible.
+setInterval(function() {
+  if (!document.hidden && $('#compocd-follow').is(':checked')) compocdRefresh();
+}, 5000);
+
+window.addEventListener('beforeunload', function(e) {
+  if (compocdDirty()) { e.preventDefault(); e.returnValue = ''; }
+});
+
+$(compocdRefresh);
+</script>
