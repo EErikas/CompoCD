@@ -2,3 +2,17 @@ site/
 .venv/
 test-config/
 compocd.lock
+
+# GoReleaser output
+dist/
+
+# Unraid plugin builds (mise run unraid-build / unraid-serve).
+# Covered by dist/ above; listed explicitly so they stay ignored if dist/ is ever un-ignored.
+dist/unraid/
+dist/unraid-bin/
+dist/unraid-dev/
+*.txz
+compocd.plg
+
+# Python bytecode from the Unraid build script
+__pycache__/
