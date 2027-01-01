@@ -20,5 +20,3 @@ The package managers listed above are the recommended ways to install CompoCD. T
 - **Unraid**: plugin with a CompoCD page on the Docker tab; the binary is installed at `/usr/local/bin/compocd`
 
 The APT, DNF, Zypper and APK repositories enable automatic updates, so you can upgrade CompoCD together with your system packages.
-
-For other installation methods, including manual binary installation, see the [manual installation guide](manual.md#standalone-binary).
