@@ -193,7 +193,7 @@ sudo tail -f /var/log/compocd.log /var/log/compocd.err
 systemctl status compocd
 ```
 
-For macOS (`compocd install-service`) and manual setup, see the [manual installation guide](installation/manual.md#manual-service-setup-standalone-binaries).
+For macOS (`compocd install-service`), see the [brew installation guid](installation/brew.md).
 
 ## Docker cleanup
 
