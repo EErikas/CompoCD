@@ -16,6 +16,7 @@ extra_css:
   - css/extra.css
 
 nav:
+  - Home: index.md
   - User Guide:
       - Getting started: getting-started.md
       - Installation:
@@ -25,6 +26,7 @@ nav:
         - installation/opensuse.md
         - installation/apk.md
         - installation/brew.md
+        - installation/unraid.md
       - Configuration: configuration.md
       - Stacks: stacks.md
       - Encrypted files: encrypted-files.md

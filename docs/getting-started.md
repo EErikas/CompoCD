@@ -4,18 +4,21 @@
 
 CompoCD can be installed via:
 
-- **Package managers**: APT, DNF, APK (Linux), Homebrew (macOS)
-- **Direct download**: Binary archives for Linux and macOS
+- **Package managers**: APT, DNF, Zypper, APK (Linux), Homebrew (macOS)
+- **Unraid plugin**: installed from the Unraid plugin manager
+- **Direct download**: Binaries for Linux and macOS
 - **From source**: Build yourself using the Go command
 
-Complete installation steps are in the installation guide.
+Complete installation steps are in the [installation guide](installation/index.md).
 
 ### Quick start example
 
-Most basic example is a simple static website using Nginx on port 8080:
+CompoCD deploys what is in your Git repository, not local files. Create a configuration (see [Configuration](configuration.md)) with `git.repoPath: stacks`, then add a stack directory under `stacks/` in your repository.
+
+Most basic example is a simple static website using Nginx on port 8080, in `stacks/web/compose.yaml`:
 
 ```yaml
-# stack.yaml
+# stacks/web/compose.yaml
 services:
   web:
     image: nginx:alpine
@@ -25,14 +28,17 @@ services:
       - ./website:/usr/share/nginx/html
 ```
 
-Create `./website/index.html`:
+Create `stacks/web/website/index.html`, then commit and push:
 
 ```bash
-mkdir website
-echo '<h1> Hello from Docker!</h1>' > website/index.html
+mkdir -p stacks/web/website
+echo '<h1> Hello from Docker!</h1>' > stacks/web/website/index.html
+git add stacks/web
+git commit -m "Add web stack"
+git push
 ```
 
-Now build, run, and launch your stack:
+Now fetch the repository and launch your stack:
 
 ```bash
 compocd fetch   # or run compocd run
@@ -54,19 +60,21 @@ compocd run --help
 
 ### Project directory
 
-CompoCD clones your repository into `project.dir` (default: `/var/lib/compocd`). All Docker Compose projects are managed from this location.
+CompoCD clones your repository into `project.dir`. There is no default in the configuration file; `compocd create-config` uses `/var/lib/compocd/remote` on Linux. All Docker Compose projects are managed from this location. Do not point `project.dir` at the lock-file directory (`/var/lib/compocd` itself), because each fetch deletes untracked files in the checkout.
 
 ### Stack discovery
 
-CompoCD searches for files named `compose.yaml` in the directory specified by `git.repoPath`. Each parent directory becomes a Docker Compose project name.
+CompoCD searches for files named `compose.yaml` (not `compose.yml`) in the directory specified by `git.repoPath` and its subdirectories. Each parent directory name becomes a Docker Compose project name. A `compose.yaml` directly in `git.repoPath` becomes the `compocd-shared` project.
 
 ### Reconciliation cycle
 
 1. CompoCD fetches the latest changes from Git
 2. It scans for Compose files in the repository
-3. Docker Compose commands are run to deploy/update services
+3. Each project is brought up, one at a time, through the built-in Docker Compose library (`compocd-shared` first)
 4. Unused resources are pruned (if enabled)
 5. The cycle repeats after `refreshInterval` seconds
+
+If a project fails to start, the remaining projects and the prune step are skipped until the next cycle.
 
 ## Example configurations
 
@@ -75,7 +83,7 @@ CompoCD searches for files named `compose.yaml` in the directory specified by `g
 ```yaml
 project:
   name: production
-  dir: /var/lib/compocd
+  dir: /var/lib/compocd/remote
   refreshInterval: 300
 
 git:
@@ -157,7 +165,7 @@ git:
 ```yaml
 project:
   name: app
-  dir: /var/lib/compocd
+  dir: /var/lib/compocd/remote
   refreshInterval: 300
   sops_age_key: AGE-SECRET-KEY-...
 
@@ -172,45 +180,48 @@ See [Encrypted files](encrypted-files.md) for secret management.
 
 ## Running as a service
 
-The installation package includes a systemd service for Linux:
+The Debian/Ubuntu and RPM packages include a systemd service for Linux:
 
 ```bash
 # Enable and start
 sudo systemctl enable --now compocd
 
-# View logs
-sudo journalctl -u compocd -f
+# View logs (the packaged unit writes to log files, not the journal)
+sudo tail -f /var/log/compocd.log /var/log/compocd.err
 
 # Check status
 systemctl status compocd
 ```
 
-For macOS and manual setup, see the [Installation guide](installation.md#manual-service-setup).
+For macOS (`compocd install-service`) and manual setup, see the [manual installation guide](installation/manual.md#manual-service-setup-standalone-binaries).
 
 ## Docker cleanup
 
-CompoCD can automatically prune unused Docker resources after each reconciliation:
+CompoCD can automatically prune unused Docker resources after each reconciliation. It is disabled by default:
 
 ```yaml
 project:
-  prune: true  # Default
+  prune: true  # Default: false
 ```
 
-To prune manually:
+To prune manually (no configuration file needed):
 
 ```bash
 compocd prune
 ```
 
-The built-in auto-prune removes stopped containers, unused images, and orphaned networks.
+Pruning only touches resources CompoCD created: stopped containers, networks and volumes of stacks that are no longer in the repository, and images its containers no longer use. Containers and volumes you created yourself are never removed. See [Labels and pruning](operations.md#labels-and-pruning).
 
 ## Troubleshooting
 
 ### Check logs
 
 ```bash
-# Systemd service
-sudo journalctl -u compocd -f
+# Packaged systemd/OpenRC service
+sudo tail -f /var/log/compocd.log /var/log/compocd.err
+
+# macOS launchd agent (compocd install-service)
+tail -f ~/Library/Logs/compocd/stdout.log ~/Library/Logs/compocd/stderr.log
 
 # Or run in foreground
 compocd run
@@ -221,6 +232,7 @@ compocd run
 **Repository not found:**
 - Verify GitHub access token if using private repo
 - Check the repository URL in configuration
+- Run `compocd validate` to check the configuration file
 
 **Permission denied on Docker:**
 - Add the user to the docker group

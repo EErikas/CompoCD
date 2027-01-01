@@ -2,7 +2,7 @@
 
 The DNF instructions below are for Fedora and DNF-based RHEL-compatible distributions, including Rocky Linux and AlmaLinux. They should also apply to RHEL 8+, CentOS Stream, and Oracle Linux 8+. They were tested in containers on Fedora 45 and AlmaLinux 9.
 
-Please note, that the repository does not work with zypper, therefore openSUSE users should download the binary insted.
+openSUSE users can use the same repository with Zypper; see the [openSUSE guide](opensuse.md).
 
 ```sh
 tee /etc/yum.repos.d/compocd.repo >/dev/null <<'EOF'
@@ -20,7 +20,7 @@ dnf install compocd
 
 The repository metadata is GPG-signed. DNF verifies package checksums against that signed metadata.
 
-RPM repository metadata is hosted on GitHub Pages; its package links point directly to the matching GitHub Release.
+The repository, including the RPM packages, is hosted on GitHub Pages and contains the latest release.
 
 After installing, verify the installation:
 

@@ -13,7 +13,7 @@ apt update
 apt install compocd
 ```
 
-The package includes a systemd unit that runs `/usr/bin/compocd` with `/etc/compocd/config.yaml`. Enable and start the service:
+The package includes a systemd unit that runs `/usr/bin/compocd run` with the default configuration file `/etc/compocd/config.yaml`. It writes logs to `/var/log/compocd.log` and `/var/log/compocd.err`. Enable and start the service:
 
 ```sh
 sudo systemctl enable --now compocd

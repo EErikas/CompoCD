@@ -1,21 +1,20 @@
-# openSUSE 
+# openSUSE
 
-Zypper currently cannot download the release-hosted RPMs through the RPM repository metadata. Install the release asset directly with Zypper instead:
+Import the repository signing key and add the repository:
 
 ```sh
-rpm --import https://eerikas.github.io/CompoCD/rpm/repodata/repomd.xml.key
-
-case "$(uname -m)" in
-  x86_64) arch=amd64 ;;
-  aarch64) arch=arm64 ;;
-  *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;;
-esac
-
-zypper --no-gpg-checks install \
-  "https://github.com/EErikas/CompoCD/releases/latest/download/compocd-linux-${arch}.rpm"
+sudo rpm --import https://eerikas.github.io/CompoCD/rpm/repodata/repomd.xml.key
+sudo zypper addrepo --refresh https://eerikas.github.io/CompoCD/rpm/ compocd
+sudo zypper install compocd
 ```
 
-The RPM is downloaded over HTTPS directly from the latest GitHub Release. The RPM itself is not signed, so Zypper's package-signature check is disabled for this install. This does not configure a repository for automatic updates; repeat the command to install a later release. Omit `sudo` when running as root.
+This is the same RPM repository DNF uses. The repository metadata and the packages are GPG-signed, and Zypper checks both against the imported key. The repository was tested in containers on openSUSE Leap 16.1. Omit `sudo` when running as root.
+
+The package includes a systemd unit. Enable and start the service:
+
+```sh
+sudo systemctl enable --now compocd
+```
 
 After installing, verify the installation:
 
@@ -28,13 +27,15 @@ compocd version
 To update CompoCD to the latest version:
 
 ```sh
+sudo zypper refresh compocd
 sudo zypper update compocd
 ```
 
 ## Uninstall
 
-To uninstall CompoCD:
+To uninstall CompoCD and remove the repository:
 
 ```sh
 sudo zypper remove compocd
+sudo zypper removerepo compocd
 ```

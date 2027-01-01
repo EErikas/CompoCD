@@ -16,21 +16,22 @@ Homebrew installs the executable at:
 
 ### Configuration and data directories
 
-CompoCD follows the standard macOS directories:
+CompoCD uses these directories on macOS:
 
-- **Configuration**: `~/Library/Preferences/compocd/config.yaml`
-- **Data directory**: `~/Library/Application Support/compocd/`
+- **Configuration**: `~/compocd/config.yaml` (override with `--config`)
+- **Data directory** (lock file): `~/Library/Application Support/compocd/`
+- **Default checkout** (`project.dir` written by `create-config`): `~/Library/Application Support/compocd/remote`
 
-The macOS service installation via Homebrew is not yet available. To run CompoCD as a macOS service, use the [`install-service` command](../operations.md#service-management) which installs a launchd agent to `~/Library/LaunchAgents/io.github.eerikas.compocd.plist`.
+Homebrew does not install a service. To run CompoCD as a macOS service, run `compocd install-service` (see [Operations](../operations.md#available-commands)). It installs a launchd agent to `~/Library/LaunchAgents/io.github.eerikas.compocd.plist`, loads it, and writes logs to `~/Library/Logs/compocd/stdout.log` and `stderr.log`. The agent runs `compocd run` with the default configuration path.
 
-To manually create the configuration file:
+To manually create the configuration file (`project.dir` must be an absolute path; `~` is not expanded, and it must not be the lock-file directory itself):
 
 ```sh
-mkdir -p ~/Library/Preferences/compocd
-cat > ~/Library/Preferences/compocd/config.yaml <<EOF
+mkdir -p ~/compocd
+cat > ~/compocd/config.yaml <<EOF
 project:
   name: myproject
-  dir: ~/Library/Application Support/compocd
+  dir: $HOME/Library/Application Support/compocd/remote
   refreshInterval: 300
 
 git:
@@ -47,7 +48,7 @@ To update CompoCD to the latest version:
 
 ```sh
 brew update
-brew upgrade compocd
+brew upgrade --cask compocd
 ```
 
 ## Uninstall
@@ -55,5 +56,5 @@ brew upgrade compocd
 To uninstall CompoCD:
 
 ```sh
-brew uninstall compocd
+brew uninstall --cask compocd
 ```

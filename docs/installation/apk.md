@@ -19,10 +19,9 @@ apk upgrade compocd
 
 The signing key only needs to be reinstalled if it is rotated. When running as root inside a Docker container, omit `sudo`.
 
-The package includes an OpenRC service. Enable and start it:
+The package includes an OpenRC service and adds it to the `default` runlevel on install. Start it:
 
 ```sh
-sudo rc-update add compocd default
 sudo rc-service compocd start
 ```
 

@@ -10,7 +10,7 @@ CompoCD keeps Docker Compose applications on a server in sync with a Git reposit
 
 ## Get started
 
-Download a binary or install CompoCD with your Linux package manager from the [download page](https://eerikas.github.io/CompoCD/). Then follow the [installation guide](https://eerikas.github.io/CompoCD/installation/).
+Install CompoCD with your Linux package manager, Homebrew or the Unraid plugin, or download a binary from the [latest GitHub release](https://github.com/EErikas/CompoCD/releases/latest). Then follow the [installation guide](https://eerikas.github.io/CompoCD/installation/).
 
 ## Available builds
 
@@ -19,16 +19,20 @@ Download a binary or install CompoCD with your Linux package manager from the [d
 - **Debian/Ubuntu packages:** `.deb` for amd64 and arm64.
 - **RPM packages:** `.rpm` for Fedora, Rocky Linux, AlmaLinux, openSUSE, and compatible distributions; amd64 and arm64.
 - **Alpine Linux packages:** `.apk` for amd64 and arm64.
+- **Unraid plugin:** `compocd.plg` (x86_64).
 
-See the [package repository guide](https://eerikas.github.io/CompoCD/package-repositories/) for package-manager setup.
+See the [installation guide](https://eerikas.github.io/CompoCD/installation/) for package-manager setup.
 
 ## Documentation
 
-The [CompoCD documentation](https://eerikas.github.io/CompoCD/) contains the user and developer guides, including:
+The [CompoCD documentation](https://eerikas.github.io/CompoCD/) contains the user guide and reference, including:
 
-- [Linux package repositories](https://eerikas.github.io/CompoCD/package-repositories/)
+- [Installation and package repositories](https://eerikas.github.io/CompoCD/installation/)
 - [Configuration](https://eerikas.github.io/CompoCD/configuration/)
 - [Stack layout](https://eerikas.github.io/CompoCD/stacks/)
 - [Encrypted files](https://eerikas.github.io/CompoCD/encrypted-files/)
 - [Operations](https://eerikas.github.io/CompoCD/operations/)
-- [Development and releases](https://eerikas.github.io/CompoCD/development/)
+- [Architecture and development](https://eerikas.github.io/CompoCD/architecture/)
+
+## Acknowledgments
+* Code editor and syntax highlighting inside Unraid plugin powered by [Ace](https://github.com/ajaxorg/ace-builds/tree/master).
